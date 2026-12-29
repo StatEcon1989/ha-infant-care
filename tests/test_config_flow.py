@@ -34,8 +34,10 @@ async def test_config_flow_creates_single_german_entry(hass) -> None:
     }
 
 
-async def test_options_flow_adds_child_with_metric_defaults(hass) -> None:
-    flow = InfantCareOptionsFlow()
+async def test_options_flow_adds_child_with_metric_defaults(
+    hass, config_entry
+) -> None:
+    flow = InfantCareOptionsFlow(config_entry)
     flow.hass = hass
 
     menu = await flow.async_step_init()
@@ -60,7 +62,7 @@ async def test_options_flow_adds_child_with_metric_defaults(hass) -> None:
     assert store.children[0].id
 
 
-async def test_options_flow_edits_selected_child(hass) -> None:
+async def test_options_flow_edits_selected_child(hass, config_entry) -> None:
     store = InfantCareStore(hass)
     child = ChildProfile(
         id="child-1",
@@ -68,7 +70,7 @@ async def test_options_flow_edits_selected_child(hass) -> None:
         date_of_birth=date(2025, 1, 2),
     )
     await store.async_add_child(child)
-    flow = InfantCareOptionsFlow()
+    flow = InfantCareOptionsFlow(config_entry)
     flow.hass = hass
 
     menu = await flow.async_step_init()
@@ -102,8 +104,10 @@ async def test_options_flow_edits_selected_child(hass) -> None:
     )
 
 
-async def test_options_flow_validates_names_and_language(hass) -> None:
-    flow = InfantCareOptionsFlow()
+async def test_options_flow_validates_names_and_language(
+    hass, config_entry
+) -> None:
+    flow = InfantCareOptionsFlow(config_entry)
     flow.hass = hass
 
     form = await flow.async_step_add_child()
@@ -120,10 +124,28 @@ async def test_options_flow_validates_names_and_language(hass) -> None:
     assert result["data"] == {"language": "de"}
 
 
-async def test_options_flow_aborts_edit_without_children(hass) -> None:
-    flow = InfantCareOptionsFlow()
+async def test_options_flow_aborts_edit_without_children(
+    hass, config_entry
+) -> None:
+    flow = InfantCareOptionsFlow(config_entry)
     flow.hass = hass
 
     result = await flow.async_step_edit_child()
 
     assert result == {"type": "abort", "reason": "no_children"}
+
+
+async def test_options_flow_reloads_when_options_are_unchanged(
+    hass, config_entry
+) -> None:
+    config_entry.options = {"language": "de"}
+    flow = InfantCareOptionsFlow(config_entry)
+    flow.hass = hass
+    form = await flow.async_step_add_child()
+    user_input = form["data_schema"](
+        {"name": "Ada", "date_of_birth": "2025-01-02"}
+    )
+
+    await flow.async_step_add_child(user_input)
+
+    assert hass.config_entries.reloaded == [config_entry.entry_id]

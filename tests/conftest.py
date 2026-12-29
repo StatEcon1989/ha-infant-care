@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from datetime import date as date_type
+from datetime import date as date_type, datetime, timezone
+from enum import StrEnum
 import sys
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+import voluptuous as vol
 
 
 def _module(name: str) -> ModuleType:
@@ -16,15 +18,44 @@ def _module(name: str) -> ModuleType:
     return module
 
 
+class FakeContext:
+    def __init__(self, user_id: str | None = None) -> None:
+        self.user_id = user_id
+
+
+class FakeServiceCall:
+    def __init__(
+        self,
+        hass: FakeHass,
+        domain: str,
+        service: str,
+        data: dict[str, Any] | None = None,
+        context: FakeContext | None = None,
+        user_id: str | None = None,
+    ) -> None:
+        self.hass = hass
+        self.domain = domain
+        self.service = service
+        self.data = data or {}
+        self.context = context or FakeContext(user_id=user_id)
+
+
 def _install_homeassistant_stubs() -> None:
     homeassistant = _module("homeassistant")
+    components = _module("homeassistant.components")
+    sensor = _module("homeassistant.components.sensor")
     config_entries = _module("homeassistant.config_entries")
     const = _module("homeassistant.const")
     core = _module("homeassistant.core")
     data_entry_flow = _module("homeassistant.data_entry_flow")
+    exceptions = _module("homeassistant.exceptions")
     helpers = _module("homeassistant.helpers")
     config_validation = _module("homeassistant.helpers.config_validation")
+    device_registry = _module("homeassistant.helpers.device_registry")
+    entity = _module("homeassistant.helpers.entity")
     storage = _module("homeassistant.helpers.storage")
+    util = _module("homeassistant.util")
+    dt = _module("homeassistant.util.dt")
 
     class FlowHandler:
         hass: FakeHass
@@ -77,8 +108,18 @@ def _install_homeassistant_stubs() -> None:
     class HomeAssistant:
         pass
 
-    class ServiceCall:
-        pass
+    class HomeAssistantError(Exception):
+        def __init__(
+            self,
+            *args: object,
+            translation_domain: str | None = None,
+            translation_key: str | None = None,
+            translation_placeholders: dict[str, str] | None = None,
+        ) -> None:
+            super().__init__(*args)
+            self.translation_domain = translation_domain
+            self.translation_key = translation_key
+            self.translation_placeholders = translation_placeholders
 
     class Store:
         def __init__(self, hass: FakeHass, version: int, key: str) -> None:
@@ -87,11 +128,76 @@ def _install_homeassistant_stubs() -> None:
             self.key = key
 
         async def async_load(self) -> dict[str, Any] | None:
-            value = self.hass.storage_data.get((self.key, self.version))
-            return deepcopy(value)
+            current_key = (self.key, self.version)
+            if current_key in self.hass.storage_data:
+                return deepcopy(self.hass.storage_data[current_key])
+
+            older_versions = [
+                (version, data)
+                for (key, version), data in self.hass.storage_data.items()
+                if key == self.key and version < self.version
+            ]
+            if not older_versions:
+                return None
+
+            old_version, old_data = max(
+                older_versions, key=lambda item: item[0]
+            )
+            migrated = await self._async_migrate_func(
+                old_version,
+                1,
+                deepcopy(old_data),
+            )
+            await self.async_save(migrated)
+            return deepcopy(migrated)
 
         async def async_save(self, data: dict[str, Any]) -> None:
+            for key in list(self.hass.storage_data):
+                if key[0] == self.key and key[1] != self.version:
+                    del self.hass.storage_data[key]
             self.hass.storage_data[(self.key, self.version)] = deepcopy(data)
+
+        async def _async_migrate_func(
+            self,
+            old_major_version: int,
+            old_minor_version: int,
+            old_data: dict[str, Any],
+        ) -> dict[str, Any]:
+            raise NotImplementedError
+
+    class DeviceInfo(dict):
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(**kwargs)
+
+    class Entity:
+        def async_on_remove(self, function: Any) -> None:
+            if not hasattr(self, "_remove_callbacks"):
+                self._remove_callbacks = []
+            self._remove_callbacks.append(function)
+
+        def async_write_ha_state(self) -> None:
+            self.state_writes = getattr(self, "state_writes", 0) + 1
+
+    class SensorEntity(Entity):
+        pass
+
+    class SensorDeviceClass(StrEnum):
+        TIMESTAMP = "timestamp"
+        TEMPERATURE = "temperature"
+        WEIGHT = "weight"
+        ENUM = "enum"
+
+    class SensorStateClass(StrEnum):
+        MEASUREMENT = "measurement"
+
+    class UnitOfTemperature(StrEnum):
+        CELSIUS = "°C"
+
+    class UnitOfMass(StrEnum):
+        KILOGRAMS = "kg"
+
+    class UnitOfLength(StrEnum):
+        CENTIMETERS = "cm"
 
     def callback(function: Any) -> Any:
         return function
@@ -101,24 +207,65 @@ def _install_homeassistant_stubs() -> None:
             return value
         return date_type.fromisoformat(str(value))
 
+    def parse_datetime(value: Any) -> datetime:
+        if isinstance(value, datetime):
+            return value
+        try:
+            return datetime.fromisoformat(
+                str(value).replace("Z", "+00:00")
+            )
+        except ValueError as error:
+            raise vol.Invalid("invalid_datetime") from error
+
+    def utcnow() -> datetime:
+        return datetime.now(timezone.utc)
+
+    def as_utc(value: datetime) -> datetime:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    def get_default_time_zone() -> timezone:
+        return timezone.utc
+
     config_entries.ConfigFlow = ConfigFlow
     config_entries.OptionsFlow = OptionsFlow
     config_entries.ConfigEntry = ConfigEntry
     const.CONF_LANGUAGE = "language"
     const.CONF_NAME = "name"
+    const.UnitOfTemperature = UnitOfTemperature
+    const.UnitOfMass = UnitOfMass
+    const.UnitOfLength = UnitOfLength
     core.HomeAssistant = HomeAssistant
-    core.ServiceCall = ServiceCall
+    core.ServiceCall = FakeServiceCall
+    core.Context = FakeContext
     core.callback = callback
     data_entry_flow.FlowResult = dict[str, Any]
+    exceptions.HomeAssistantError = HomeAssistantError
     config_validation.date = parse_date
+    config_validation.datetime = parse_datetime
     config_validation.string = str
+    device_registry.DeviceInfo = DeviceInfo
+    entity.Entity = Entity
     storage.Store = Store
+    sensor.SensorEntity = SensorEntity
+    sensor.SensorDeviceClass = SensorDeviceClass
+    sensor.SensorStateClass = SensorStateClass
+    dt.utcnow = utcnow
+    dt.as_utc = as_utc
+    dt.get_default_time_zone = get_default_time_zone
     homeassistant.config_entries = config_entries
+    homeassistant.components = components
+    components.sensor = sensor
     helpers.config_validation = config_validation
+    helpers.device_registry = device_registry
+    helpers.entity = entity
+    util.dt = dt
 
 
 class FakeServiceRegistry:
-    def __init__(self) -> None:
+    def __init__(self, hass: FakeHass) -> None:
+        self._hass = hass
         self._services: dict[tuple[str, str], dict[str, Any]] = {}
 
     def async_register(
@@ -139,14 +286,71 @@ class FakeServiceRegistry:
     def has_service(self, domain: str, service: str) -> bool:
         return (domain, service) in self._services
 
+    async def async_call(
+        self,
+        domain: str,
+        service: str,
+        data: dict[str, Any] | None = None,
+        user_id: str | None = None,
+    ) -> Any:
+        definition = self._services[(domain, service)]
+        raw_data = data or {}
+        validated = (
+            definition["schema"](raw_data)
+            if definition["schema"] is not None
+            else raw_data
+        )
+        call = FakeServiceCall(
+            self._hass,
+            domain,
+            service,
+            validated,
+            user_id=user_id,
+        )
+        return await definition["handler"](call)
+
+
+class FakeBus:
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict[str, Any]]] = []
+
+    def async_fire(
+        self, event_type: str, event_data: dict[str, Any] | None = None
+    ) -> None:
+        self.events.append((event_type, deepcopy(event_data or {})))
+
+
+class FakeAuth:
+    def __init__(self) -> None:
+        self.users: dict[str, SimpleNamespace] = {}
+
+    def add_user(self, user_id: str, name: str) -> None:
+        self.users[user_id] = SimpleNamespace(id=user_id, name=name)
+
+    async def async_get_user(self, user_id: str) -> SimpleNamespace | None:
+        return self.users.get(user_id)
+
 
 class FakeConfigEntries:
     def __init__(self) -> None:
         self.entries: list[FakeConfigEntry] = []
         self.reloaded: list[str] = []
+        self.forwarded: list[tuple[str, tuple[str, ...]]] = []
+        self.unloaded: list[tuple[str, tuple[str, ...]]] = []
 
     async def async_reload(self, entry_id: str) -> None:
         self.reloaded.append(entry_id)
+
+    async def async_forward_entry_setups(
+        self, entry: FakeConfigEntry, platforms: tuple[str, ...]
+    ) -> None:
+        self.forwarded.append((entry.entry_id, tuple(platforms)))
+
+    async def async_unload_platforms(
+        self, entry: FakeConfigEntry, platforms: tuple[str, ...]
+    ) -> bool:
+        self.unloaded.append((entry.entry_id, tuple(platforms)))
+        return True
 
 
 class FakeConfigEntry:
@@ -178,8 +382,10 @@ class FakeHass:
     def __init__(self) -> None:
         self.data: dict[str, Any] = {}
         self.storage_data: dict[tuple[str, int], dict[str, Any]] = {}
-        self.services = FakeServiceRegistry()
+        self.services = FakeServiceRegistry(self)
         self.config_entries = FakeConfigEntries()
+        self.bus = FakeBus()
+        self.auth = FakeAuth()
 
 
 _install_homeassistant_stubs()

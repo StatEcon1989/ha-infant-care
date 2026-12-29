@@ -4,7 +4,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LANGUAGE
 from homeassistant.core import HomeAssistant
 
-from .const import DEFAULT_LANGUAGE, DOMAIN
+from .const import DEFAULT_LANGUAGE, DOMAIN, PLATFORMS
 from .services import async_register_services, async_unregister_services
 from .store import InfantCareData, InfantCareStore
 
@@ -22,10 +22,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = store
     async_register_services(hass)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+
     async_unregister_services(hass)
     domain_data = hass.data.get(DOMAIN, {})
     domain_data.pop(entry.entry_id, None)
