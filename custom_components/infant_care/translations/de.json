@@ -29,7 +29,8 @@
           "name": "Name",
           "date_of_birth": "Geburtsdatum (JJJJ-MM-TT)",
           "fever_threshold": "Fieber-Schwellenwert in °C",
-          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden"
+          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden",
+          "alert_targets": "Notify-Dienste für Temperatur- und Trink-Erinnerungen"
         }
       },
       "edit_child": {
@@ -44,7 +45,8 @@
           "name": "Name",
           "date_of_birth": "Geburtsdatum (JJJJ-MM-TT)",
           "fever_threshold": "Fieber-Schwellenwert in °C",
-          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden"
+          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden",
+          "alert_targets": "Notify-Dienste für Temperatur- und Trink-Erinnerungen"
         }
       },
       "language": {
@@ -282,6 +284,14 @@
           "snoozed": "Verschoben"
         }
       }
+    },
+    "binary_sensor": {
+      "fever_alert": {
+        "name": "Temperatur-Erinnerung"
+      },
+      "dehydration_alert": {
+        "name": "Trink- und Windel-Erinnerung"
+      }
     }
   },
   "exceptions": {
@@ -313,6 +323,9 @@
   "common": {
     "timer_title": "Infant Care – {label}",
     "timer_fired": "Timer „{label}“ ist abgelaufen.",
-    "timer_escalated": "Timer „{label}“ ist immer noch nicht bestätigt. Bitte prüfe den Eintrag."
+    "timer_escalated": "Timer „{label}“ ist immer noch nicht bestätigt. Bitte prüfe den Eintrag.",
+    "alert_title": "Infant Care – {name}",
+    "fever_alert": "{name}: {value} °C gemessen; eingestellter Schwellenwert: {threshold} °C.",
+    "dehydration_alert": "{name}: Seit mindestens {hours} Stunden wurden keine nassen Windeln und keine Fütterungen (Stillen oder Flasche) protokolliert."
   }
 }

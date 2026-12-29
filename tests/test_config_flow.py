@@ -65,6 +65,7 @@ async def test_options_flow_adds_child_with_metric_defaults(
     assert user_input["date_of_birth"] == "2025-01-02"
     assert user_input["fever_threshold"] == 38.0
     assert user_input["dehydration_window"] == 6
+    assert user_input["alert_targets"] == []
 
     result = await flow.async_step_add_child(user_input)
     assert result["type"] == "create_entry"
@@ -75,6 +76,7 @@ async def test_options_flow_adds_child_with_metric_defaults(
     assert len(store.children) == 1
     assert store.children[0].name == "Ada"
     assert store.children[0].date_of_birth == date(2025, 1, 2)
+    assert store.children[0].alert_targets == ()
     assert store.children[0].id
 
 
@@ -105,6 +107,7 @@ async def test_options_flow_edits_selected_child(hass, config_entry) -> None:
             "date_of_birth": "2025-01-03",
             "fever_threshold": "38.5",
             "dehydration_window": "8",
+            "alert_targets": ["mobile_app_pixel"],
         }
     )
     result = await flow.async_step_edit_child_details(user_input)
@@ -119,6 +122,7 @@ async def test_options_flow_edits_selected_child(hass, config_entry) -> None:
         date_of_birth=date(2025, 1, 3),
         fever_threshold=38.5,
         dehydration_window=8,
+        alert_targets=("mobile_app_pixel",),
     )
 
 

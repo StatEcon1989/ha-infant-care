@@ -8,18 +8,19 @@ A fully local custom Home Assistant integration for logging and tracking infant 
 
 ## Current status
 
-This release implements **Phase 1: Component skeleton**, **Phase 2: Core logging**, **Phase 3: Dashboard card**, and **Phase 4: Timers**:
+This release implements **Phase 1: Component skeleton**, **Phase 2: Core logging**, **Phase 3: Dashboard card**, **Phase 4: Timers**, and **Phase 5: Health alerts**:
 
 - UI-based setup with a German language selector prepared for future languages.
 - Multiple Store-backed child profiles with add and edit options flows.
 - Logging, editing, and deletion for every care event type.
-- Versioned local persistence with migration from storage versions 1 and 2.
+- Versioned local persistence with migration from storage versions 1–3.
 - Per-child sensors and the `infant_care_event_logged` event-bus event.
 - A local German dashboard card with quick logging, timeline editing, filters, and quick answers.
 - Authenticated config and event-history WebSocket APIs for the card.
 - Parallel integration-managed timers with pause/resume, snooze, cancellation, acknowledgement, repeated escalation, German notifications, timer entities, and the `infant_care_timer_fired` event-bus event.
+- Per-child temperature and dehydration reminders with optional notify targets, binary sensors, German notifications, and the `infant_care_alert_triggered` event-bus event.
 
-Health alerts, voice intents, and NFC automation are implemented in later phases and are not available yet. Timers are controlled through their services and entities; the Phase 3 dashboard card does not yet include timer controls.
+Voice intents and NFC automation are implemented in later phases and are not available yet. Timers and health alerts are controlled through services, entities, and automations; the Phase 3 dashboard card does not yet include timer or alert controls.
 
 ## Installation
 
@@ -46,11 +47,11 @@ During setup, select the integration language. German (`de`) is the only languag
 
 After setup, open the integration's **Configure** dialog:
 
-- **Add child profile** creates a profile with a name, date of birth, fever threshold, and dehydration window.
-- **Edit child profile** changes an existing profile.
+- **Add child profile** creates a profile with a name, date of birth, fever threshold, dehydration window, and optional alert notification targets.
+- **Edit child profile** changes those settings for an existing profile.
 - **Change language** updates the integration language.
 
-The default fever threshold is 38.0 °C and the default dehydration window is 6 hours. These are user-configured reminder settings, not medical recommendations. This release uses metric units only: °C, kg, cm, and ml.
+The default fever threshold is 38.0 °C and the default dehydration window is 6 hours. Alert targets are notify services written as either `mobile_app_pixel` or `notify.mobile_app_pixel`. They are optional: binary sensors and alert events still work when the list is empty. These are user-configured reminder settings, not medical recommendations. This release uses metric units only: °C, kg, cm, and ml.
 
 ## Dashboard card
 
@@ -153,6 +154,15 @@ Within the same script or automation run, `feeding_timer.timer_id` contains the 
 
 At the initial end time, the timer fires and notifies `target`. If it is not acknowledged, cancelled, or snoozed, the alert repeats after every `escalation_window`; escalation notifications go to the combined `target` and `escalation_target` lists. Fired timers remain stored until acknowledged or cancelled.
 
+## Health alerts
+
+Health alerts are factual, user-configured reminders only. They provide no medical recommendations, diagnoses, or interpretations.
+
+- **Temperature:** every newly logged reading at or above the child's threshold triggers a German notification to `alert_targets` and an alert event. The fever binary sensor is on while the latest temperature is at or above the threshold. Editing, deleting, or restarting recalculates the sensor but does not replay historical fever notifications.
+- **Dehydration reminder:** the window starts when the profile is created or upgraded and resets to the latest wet/both diaper, breastfeeding, or bottle timestamp. Dirty-only diapers, solids, and other event types do not reset it. Reaching the window exactly activates the dehydration binary sensor.
+- Only an inactive-to-active dehydration transition sends a notification and alert event. There is no repeated escalation; a relevant reset must occur before a later expiry can notify again. Event edits and deletion recalculate the window.
+- If no notification target is configured, the binary sensors and event bus still report the alert. Invalid or unavailable notify targets do not prevent care entries from being logged.
+
 ## Sensors
 
 Each child profile receives its own device and these sensors:
@@ -164,6 +174,8 @@ Each child profile receives its own device and these sensors:
 
 Every stored timer also receives three entities on its child's device: remaining seconds, end time, and translated status (`running`, `paused`, `fired`, or `snoozed`). A paused timer has no end time and reports its preserved remaining seconds. Timer entities are added and removed dynamically with the timer. Entity states refresh each second without writing storage each second.
 
+Each child also receives `fever_alert` and `dehydration_alert` binary sensors. Their attributes include the configured threshold or window, relevant event/window timestamps, and alert targets. The dehydration sensor updates when the manager observes the expiry transition; idle countdown ticks do not write storage.
+
 Care sensors update immediately after logging, editing, or deleting an event. Event queries support child, type, and inclusive time-range filters for the dashboard.
 
 ## Event bus
@@ -171,6 +183,8 @@ Care sensors update immediately after logging, editing, or deleting an event. Ev
 `infant_care_event_logged` fires after a successful `log_event` call. Its payload contains `id`, `child_id`, `type`, `timestamp`, `caregiver`, `fields`, `comment`, and calculated `duration_minutes` for ended sleep events.
 
 `infant_care_timer_fired` fires at the initial timer expiry and after every escalation. Its payload contains the stored timer fields, including `id`, `child_id`, `label`, `status`, `end_time`, targets, and escalation settings, plus `escalation`: `false` for the initial alert and `true` for repeats.
+
+`infant_care_alert_triggered` fires for each newly logged qualifying temperature and each inactive-to-active dehydration transition. Its payload contains `alert_type` (`fever` or `dehydration`), `child_id`, `child_name`, and the trigger `timestamp`. Fever alerts include the care `event`, `value`, and `threshold`; dehydration alerts include `since`, `window_hours`, and `last_reset_event`.
 
 ## Card WebSocket API
 
@@ -183,11 +197,13 @@ The commands read the same local store as the services and sensors. They do not 
 
 ## Storage
 
-Data is stored locally through Home Assistant's Store API in `.storage/infant_care`. Storage version 3 contains the integration language, child profiles, care events, and timers. Loading version 1 or 2 data preserves existing profiles and events and adds the collections introduced by later versions. Event queries, dashboard requests, and timers are isolated by `child_id`.
+Data is stored locally through Home Assistant's Store API in `.storage/infant_care`. Storage version 4 contains the integration language, child profiles and alert targets, care events, timers, and per-child alert state. Loading version 1–3 data preserves existing profiles, events, and timers and adds the collections introduced by later versions. Event queries, dashboard requests, timers, and alerts are isolated by `child_id`.
 
-Running and snoozed timers recover from their persisted end times after a restart. Paused timers preserve their remaining seconds and previous status; fired timers preserve their escalation deadline. Overdue timers fire or escalate on the first scheduler tick after startup. Storage is written on state transitions, not on every countdown tick.
+Running and snoozed timers recover from their persisted end times after a restart. Paused timers preserve their remaining seconds and previous status; fired timers preserve their escalation deadline. Overdue timers fire or escalate on the first scheduler tick after startup.
 
-Disabling, reloading, and updating the integration preserve all data. Deleting the **Infant Care** config entry under **Settings > Devices & services** permanently deletes the stored profiles, logs, and timers.
+The dehydration origin is initialized at profile creation or upgrade, not from the date of birth. Its latest reset timestamp and last evaluated active state persist across restarts. An overdue inactive alert can notify once during recovery; an already active alert is not duplicated. Storage is written on event or state transitions, not on idle timer/alert ticks.
+
+Disabling, reloading, and updating the integration preserve all data. Deleting the **Infant Care** config entry under **Settings > Devices & services** permanently deletes the stored profiles, logs, timers, and alert state.
 
 To uninstall and erase all data, delete the config entry **before** removing the repository from Marketplace/HACS. Removing only the Marketplace files does not run the integration's cleanup and leaves `.storage/infant_care` and the registered Lovelace resource untouched.
 
@@ -201,7 +217,7 @@ python -m pytest tests/
 node --test custom_components/infant_care/www/infant-care-card/tests/*.test.js
 ```
 
-The Python suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. Timer tests advance explicit timestamps to cover parallel timers, persistence and restart recovery, pause/resume, snooze, cancellation, firing, repeated escalation, and acknowledgement deterministically. The card tests use Node's built-in test runner and require no npm packages. Both suites run in GitHub Actions.
+The Python suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. Timer and alert tests advance explicit timestamps to cover persistence, restart recovery, timer actions and escalation, alert thresholds, dehydration reset/expiry boundaries, edit/delete recalculation, and notification deduplication deterministically. The card tests use Node's built-in test runner and require no npm packages. Both suites run in GitHub Actions.
 
 To regenerate the local coverage badge after changing code or tests:
 

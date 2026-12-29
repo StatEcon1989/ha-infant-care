@@ -2,11 +2,13 @@ DOMAIN = "infant_care"
 TITLE = "Infant Care"
 
 STORAGE_KEY = DOMAIN
-STORAGE_VERSION = 3
-PLATFORMS = ("sensor",)
+STORAGE_VERSION = 4
+PLATFORMS = ("sensor", "binary_sensor")
 CARD_URL_PATH = "/infant_care/card"
 TIMER_MANAGER_KEY = f"{DOMAIN}_timer_manager"
+ALERT_MANAGER_KEY = f"{DOMAIN}_alert_manager"
 
+CONF_ALERT_TARGETS = "alert_targets"
 CONF_CAREGIVER = "caregiver"
 CONF_CHILD_ID = "child_id"
 CONF_COMMENT = "comment"
@@ -37,6 +39,7 @@ SERVICE_ACKNOWLEDGE_TIMER = "acknowledge_timer"
 
 EVENT_CARE_EVENT_LOGGED = f"{DOMAIN}_event_logged"
 EVENT_TIMER_FIRED = f"{DOMAIN}_timer_fired"
+EVENT_ALERT_TRIGGERED = f"{DOMAIN}_alert_triggered"
 WS_TYPE_CONFIG_GET = "infant_care/config/get"
 WS_TYPE_EVENTS_LIST = "infant_care/events/list"
 
@@ -64,6 +67,9 @@ EVENT_TYPES = (
 DIAPER_STATES = ("wet", "dirty", "both")
 TEMPERATURE_SITES = ("axillary", "forehead", "rectal", "ear")
 BREASTFEEDING_SIDES = ("left", "right", "both")
+
+ALERT_TYPE_FEVER = "fever"
+ALERT_TYPE_DEHYDRATION = "dehydration"
 
 DEFAULT_LANGUAGE = "de"
 SUPPORTED_LANGUAGES = ("de",)

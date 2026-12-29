@@ -9,8 +9,10 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ALERT_TARGETS,
     DEFAULT_CAREGIVER,
     DEFAULT_DEHYDRATION_WINDOW,
     DEFAULT_ESCALATION_WINDOW,
@@ -53,6 +55,7 @@ class ChildProfile:
     date_of_birth: date
     fever_threshold: float = DEFAULT_FEVER_THRESHOLD
     dehydration_window: int = DEFAULT_DEHYDRATION_WINDOW
+    alert_targets: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -61,6 +64,7 @@ class ChildProfile:
             "date_of_birth": self.date_of_birth.isoformat(),
             "fever_threshold": self.fever_threshold,
             "dehydration_window": self.dehydration_window,
+            CONF_ALERT_TARGETS: list(self.alert_targets),
         }
 
     @classmethod
@@ -71,6 +75,37 @@ class ChildProfile:
             date_of_birth=date.fromisoformat(str(data["date_of_birth"])),
             fever_threshold=float(data["fever_threshold"]),
             dehydration_window=int(data["dehydration_window"]),
+            alert_targets=tuple(
+                str(target)
+                for target in data.get(CONF_ALERT_TARGETS, [])
+            ),
+        )
+
+
+@dataclass(slots=True)
+class ChildAlertState:
+    child_id: str
+    origin: datetime
+    dehydration_since: datetime
+    dehydration_active: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "child_id": self.child_id,
+            "origin": self.origin.isoformat(),
+            "dehydration_since": self.dehydration_since.isoformat(),
+            "dehydration_active": self.dehydration_active,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ChildAlertState:
+        return cls(
+            child_id=str(data["child_id"]),
+            origin=_parse_datetime(str(data["origin"])),
+            dehydration_since=_parse_datetime(
+                str(data["dehydration_since"])
+            ),
+            dehydration_active=bool(data["dehydration_active"]),
         )
 
 
@@ -233,6 +268,7 @@ class InfantCareData:
     children: list[ChildProfile] = field(default_factory=list)
     events: list[CareEvent] = field(default_factory=list)
     timers: list[CareTimer] = field(default_factory=list)
+    alert_states: list[ChildAlertState] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -240,6 +276,7 @@ class InfantCareData:
             "children": [child.to_dict() for child in self.children],
             "events": [event.to_dict() for event in self.events],
             "timers": [timer.to_dict() for timer in self.timers],
+            "alerts": [state.to_dict() for state in self.alert_states],
         }
 
     @classmethod
@@ -258,6 +295,10 @@ class InfantCareData:
                 CareTimer.from_dict(timer)
                 for timer in data.get("timers", [])
             ],
+            alert_states=[
+                ChildAlertState.from_dict(state)
+                for state in data.get("alerts", [])
+            ],
         )
 
 
@@ -268,11 +309,13 @@ class InfantCareStorage(Store):
         old_minor_version: int,
         old_data: dict[str, Any],
     ) -> dict[str, Any]:
-        if old_major_version in (1, 2):
+        if old_major_version in (1, 2, 3):
             migrated = dict(old_data)
             if old_major_version == 1:
                 migrated.setdefault("events", [])
-            migrated.setdefault("timers", [])
+            if old_major_version in (1, 2):
+                migrated.setdefault("timers", [])
+            migrated.setdefault("alerts", [])
             return migrated
         raise NotImplementedError
 
@@ -295,6 +338,10 @@ class InfantCareStore:
     def timers(self) -> tuple[CareTimer, ...]:
         return tuple(self._require_data().timers)
 
+    @property
+    def alert_states(self) -> tuple[ChildAlertState, ...]:
+        return tuple(self._require_data().alert_states)
+
     async def async_load(
         self, initial: InfantCareData | None = None
     ) -> bool:
@@ -304,10 +351,13 @@ class InfantCareStore:
         stored = await self._store.async_load()
         if stored is None:
             self._data = initial or InfantCareData()
+            self._ensure_alert_states(dt_util.utcnow())
             await self.async_save()
             return False
 
         self._data = InfantCareData.from_dict(stored)
+        if self._ensure_alert_states(dt_util.utcnow()):
+            await self.async_save()
         return True
 
     async def async_save(self) -> None:
@@ -340,6 +390,7 @@ class InfantCareStore:
         if any(existing.id == child.id for existing in data.children):
             raise ValueError
         data.children.append(child)
+        self._ensure_alert_states(dt_util.utcnow())
         await self.async_save()
 
     async def async_update_child(self, child: ChildProfile) -> None:
@@ -347,6 +398,27 @@ class InfantCareStore:
         for index, existing in enumerate(data.children):
             if existing.id == child.id:
                 data.children[index] = child
+                await self.async_save()
+                return
+        raise ChildNotFoundError
+
+    async def async_add_alert_state(self, state: ChildAlertState) -> None:
+        data = await self._async_get_data()
+        if not any(child.id == state.child_id for child in data.children):
+            raise ChildNotFoundError
+        if any(
+            existing.child_id == state.child_id
+            for existing in data.alert_states
+        ):
+            raise ValueError
+        data.alert_states.append(state)
+        await self.async_save()
+
+    async def async_update_alert_state(self, state: ChildAlertState) -> None:
+        data = await self._async_get_data()
+        for index, existing in enumerate(data.alert_states):
+            if existing.child_id == state.child_id:
+                data.alert_states[index] = state
                 await self.async_save()
                 return
         raise ChildNotFoundError
@@ -423,6 +495,16 @@ class InfantCareStore:
                 return timer
         raise TimerNotFoundError
 
+    def get_alert_state(self, child_id: str) -> ChildAlertState | None:
+        return next(
+            (
+                state
+                for state in self._require_data().alert_states
+                if state.child_id == child_id
+            ),
+            None,
+        )
+
     def get_timer(self, timer_id: str) -> CareTimer | None:
         return next(
             (
@@ -476,6 +558,33 @@ class InfantCareStore:
             if event.child_id == child_id and event.event_type in event_types
         ]
         return max(events, key=lambda event: event.timestamp, default=None)
+
+    def _ensure_alert_states(self, now: datetime) -> bool:
+        data = self._require_data()
+        child_ids = {child.id for child in data.children}
+        existing_ids = {
+            state.child_id for state in data.alert_states
+        }
+        changed = False
+
+        for state in tuple(data.alert_states):
+            if state.child_id not in child_ids:
+                data.alert_states.remove(state)
+                changed = True
+
+        for child in data.children:
+            if child.id in existing_ids:
+                continue
+            data.alert_states.append(
+                ChildAlertState(
+                    child_id=child.id,
+                    origin=now,
+                    dehydration_since=now,
+                )
+            )
+            changed = True
+
+        return changed
 
     async def _async_get_data(self) -> InfantCareData:
         if self._data is None:

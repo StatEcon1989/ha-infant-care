@@ -13,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
+from .alerts import get_alert_manager
 from .const import (
     BREASTFEEDING_SIDES,
     CONF_CAREGIVER,
@@ -213,6 +214,10 @@ async def async_handle_log_event(call: ServiceCall) -> None:
         raise _service_error("unknown_child") from error
 
     call.hass.bus.async_fire(EVENT_CARE_EVENT_LOGGED, event.to_dict())
+    await get_alert_manager(call.hass).async_evaluate(
+        dt_util.utcnow(),
+        fever_event=event,
+    )
 
 
 async def async_handle_update_event(call: ServiceCall) -> None:
@@ -253,6 +258,8 @@ async def async_handle_update_event(call: ServiceCall) -> None:
     except EventNotFoundError as error:
         raise _service_error("event_not_found") from error
 
+    await get_alert_manager(call.hass).async_evaluate(dt_util.utcnow())
+
 
 async def async_handle_delete_event(call: ServiceCall) -> None:
     store = get_store(call.hass)
@@ -260,6 +267,8 @@ async def async_handle_delete_event(call: ServiceCall) -> None:
         await store.async_delete_event(str(call.data[CONF_EVENT_ID]))
     except EventNotFoundError as error:
         raise _service_error("event_not_found") from error
+
+    await get_alert_manager(call.hass).async_evaluate(dt_util.utcnow())
 
 
 SERVICE_DEFINITIONS: tuple[ServiceDefinition, ...] = (

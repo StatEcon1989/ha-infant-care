@@ -43,7 +43,7 @@ async def test_setup_registers_services_and_unload_removes_them(
     )
     assert (STORAGE_KEY, STORAGE_VERSION) in hass.storage_data
     assert hass.config_entries.forwarded == [
-        (config_entry.entry_id, ("sensor",))
+        (config_entry.entry_id, ("sensor", "binary_sensor"))
     ]
     resources = hass.data["lovelace"].resources
     assert resources.load_calls == 1
@@ -64,7 +64,7 @@ async def test_setup_registers_services_and_unload_removes_them(
     assert await async_unload_entry(hass, config_entry) is True
     assert not hass.services.has_service(DOMAIN, "test_service")
     assert hass.config_entries.unloaded == [
-        (config_entry.entry_id, ("sensor",))
+        (config_entry.entry_id, ("sensor", "binary_sensor"))
     ]
     assert DOMAIN not in hass.data
     assert not hass.data["frontend_extra_module_url"]

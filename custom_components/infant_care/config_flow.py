@@ -14,6 +14,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_ALERT_TARGETS,
     CONF_CHILD_ID,
     CONF_DATE_OF_BIRTH,
     CONF_DEHYDRATION_WINDOW,
@@ -44,6 +45,7 @@ def _child_schema(defaults: ChildProfile | None = None) -> vol.Schema:
         date_of_birth_key = vol.Required(CONF_DATE_OF_BIRTH)
         fever_threshold = DEFAULT_FEVER_THRESHOLD
         dehydration_window = DEFAULT_DEHYDRATION_WINDOW
+        alert_targets: tuple[str, ...] = ()
     else:
         name_key = vol.Required(CONF_NAME, default=defaults.name)
         date_of_birth_key = vol.Required(
@@ -52,6 +54,7 @@ def _child_schema(defaults: ChildProfile | None = None) -> vol.Schema:
         )
         fever_threshold = defaults.fever_threshold
         dehydration_window = defaults.dehydration_window
+        alert_targets = defaults.alert_targets
 
     return vol.Schema(
         {
@@ -65,6 +68,10 @@ def _child_schema(defaults: ChildProfile | None = None) -> vol.Schema:
                 CONF_DEHYDRATION_WINDOW,
                 default=dehydration_window,
             ): vol.All(vol.Coerce(int), vol.Range(min=1)),
+            vol.Optional(
+                CONF_ALERT_TARGETS,
+                default=list(alert_targets),
+            ): selector.TextSelector({"multiple": True}),
         }
     )
 
@@ -82,6 +89,11 @@ def _child_from_input(
         date_of_birth=date_of_birth,
         fever_threshold=float(user_input[CONF_FEVER_THRESHOLD]),
         dehydration_window=int(user_input[CONF_DEHYDRATION_WINDOW]),
+        alert_targets=tuple(
+            str(target).strip()
+            for target in user_input.get(CONF_ALERT_TARGETS, [])
+            if str(target).strip()
+        ),
     )
 
 
