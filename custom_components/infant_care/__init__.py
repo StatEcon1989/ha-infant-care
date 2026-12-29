@@ -14,6 +14,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LANGUAGE
 from homeassistant.core import HomeAssistant
 
+from .alerts import async_setup_alerts, async_unload_alerts
 from .const import CARD_URL_PATH, DEFAULT_LANGUAGE, DOMAIN, PLATFORMS
 from .services import async_register_services, async_unregister_services
 from .store import InfantCareData, InfantCareStore
@@ -122,6 +123,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await store.async_load(initial)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = store
+    await async_setup_alerts(hass, store)
     async_register_services(hass)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -134,9 +136,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
 
-    await async_unload_timers(hass)
-    await _async_unregister_card(hass)
     async_unregister_services(hass)
+    await async_unload_timers(hass)
+    await async_unload_alerts(hass)
+    await _async_unregister_card(hass)
     domain_data = hass.data.get(DOMAIN, {})
     domain_data.pop(entry.entry_id, None)
     if not domain_data:

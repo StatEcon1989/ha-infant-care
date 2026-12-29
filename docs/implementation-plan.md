@@ -125,6 +125,10 @@ Disabling, reloading, and updating preserve stored data. Explicitly deleting the
 ### Phase 5: Health alerts
 
 - Fever threshold alert and dehydration window alert with per-child configuration.
+- **Implemented in 0.0.9:** each child has an optional `alert_targets` list accepting bare notify-service names or full `notify.<service>` IDs. Binary sensors and `infant_care_alert_triggered` remain available when no target is configured.
+- Every newly logged temperature at or above the child's threshold triggers a German notification and alert event. The fever binary sensor follows the latest temperature. Edits, deletion, and restarts recalculate state without replaying historical fever notifications.
+- The dehydration window starts at profile creation or upgrade and resets to the latest wet/both diaper or breastfeeding/bottle timestamp. Dirty-only diapers, solids, and other event types do not reset it. Exactly reaching the window activates the binary sensor; only an inactive-to-active transition notifies, with no repeated escalation. Event edits/deletion recalculate the window.
+- Storage version 4 persists alert targets, each child's dehydration origin/window, and the last evaluated active state so restarts do not duplicate notifications. Versions 1–3 migrate without losing profiles, events, or timers. Idle alert ticks do not write storage.
 
 ### Phase 6: Voice and NFC
 
@@ -134,11 +138,11 @@ Disabling, reloading, and updating preserve stored data. Explicitly deleting the
 
 - Unit tests for storage, timers, and alert logic, README with install and usage docs, HACS-compatible repository structure, versioned releases.
 - **Integration branding:** add and validate `custom_components/infant_care/brand/icon.png` and `icon@2x.png`, with dark or logo variants where required, so the integration icon is visible in both HACS and Home Assistant. Local integration brand images require Home Assistant 2026.3 or newer; either raise and document the minimum Home Assistant version accordingly or provide a fallback through `home-assistant/brands` for older supported versions. Verify the icon in the HACS listing and under **Settings > Devices & services**, not only by checking that the files exist.
-- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.8` for manifest version `0.0.8`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
+- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.9` for manifest version `0.0.9`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
 
 ## 8. Repository Structure for the Coding Agent
 
-- `custom_components/infant_care/`: manifest.json, const.py, config_flow.py, store.py, services.py, timers.py, alerts.py, sensors.py, intents.py, translations (de only in this release, further languages later).
+- `custom_components/infant_care/`: manifest.json, const.py, config_flow.py, store.py, services.py, timers.py, alerts.py, sensors.py, binary_sensor.py, intents.py, translations (de only in this release, further languages later).
 - `custom_components/infant_care/brand/`: integration icons and logos displayed by HACS and Home Assistant.
 - `custom_components/infant_care/www/infant-care-card/`: the dashboard card JavaScript, kept inside the integration so HACS installs it.
 - `tests/`: pytest suite with mocked HA core.

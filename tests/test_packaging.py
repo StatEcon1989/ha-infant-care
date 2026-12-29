@@ -133,3 +133,19 @@ def test_services_metadata_matches_translations_and_schemas() -> None:
         "options"
     ]
     assert set(option_translations) == set(EVENT_TYPES)
+
+
+def test_alert_entities_and_notification_templates_are_translated() -> None:
+    integration_dir = ROOT / "custom_components" / "infant_care"
+    strings = json.loads(
+        (integration_dir / "strings.json").read_text(encoding="utf-8")
+    )
+
+    for step in ("add_child", "edit_child_details"):
+        assert strings["options"]["step"][step]["data"]["alert_targets"]
+    assert set(strings["entity"]["binary_sensor"]) == {
+        "fever_alert",
+        "dehydration_alert",
+    }
+    for key in ("alert_title", "fever_alert", "dehydration_alert"):
+        assert strings["common"][key]

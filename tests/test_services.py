@@ -98,8 +98,13 @@ async def test_log_event_supports_every_event_type(
     assert len(events) == 1
     assert events[0].event_type == event_type
     assert events[0].caregiver == "system"
-    assert hass.bus.events[-1][0] == EVENT_CARE_EVENT_LOGGED
-    assert hass.bus.events[-1][1]["id"] == events[0].id
+    care_events = [
+        event
+        for event in hass.bus.events
+        if event[0] == EVENT_CARE_EVENT_LOGGED
+    ]
+    assert len(care_events) == 1
+    assert care_events[0][1]["id"] == events[0].id
     if event_type == EVENT_TYPE_SLEEP:
         assert events[0].duration_minutes == 90
         assert events[0].to_dict()["duration_minutes"] == 90
@@ -171,7 +176,12 @@ async def test_update_and_delete_event(hass, config_entry) -> None:
         {CONF_EVENT_ID: event_id},
     )
     assert store.get_events() == ()
-    assert len(hass.bus.events) == 1
+    care_events = [
+        event
+        for event in hass.bus.events
+        if event[0] == EVENT_CARE_EVENT_LOGGED
+    ]
+    assert len(care_events) == 1
 
 
 async def test_service_validation_errors(hass, config_entry) -> None:

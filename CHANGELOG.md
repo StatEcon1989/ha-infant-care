@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.0.9
+
+- Added per-child temperature-threshold and dehydration-window alerts with optional notify-service targets and German notifications.
+- Added fever and dehydration binary sensors plus the `infant_care_alert_triggered` event-bus event.
+- Added deterministic dehydration-window reset, expiry, edit/delete recalculation, and restart deduplication behavior.
+- Added storage version 4 with per-child alert targets and persisted alert state, migrating versions 1–3 without losing existing data.
+
 ## 0.0.8
 
 - Added persistent, parallel countdown timers with six services for starting, snoozing, cancelling, pausing, resuming, and acknowledging timers.

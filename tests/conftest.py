@@ -50,6 +50,7 @@ def _install_homeassistant_stubs() -> None:
     frontend = _module("homeassistant.components.frontend")
     http = _module("homeassistant.components.http")
     sensor = _module("homeassistant.components.sensor")
+    binary_sensor = _module("homeassistant.components.binary_sensor")
     websocket_api = _module("homeassistant.components.websocket_api")
     config_entries = _module("homeassistant.config_entries")
     const = _module("homeassistant.const")
@@ -216,6 +217,9 @@ def _install_homeassistant_stubs() -> None:
     class SensorEntity(Entity):
         pass
 
+    class BinarySensorEntity(Entity):
+        pass
+
     class SensorDeviceClass(StrEnum):
         TIMESTAMP = "timestamp"
         TEMPERATURE = "temperature"
@@ -279,6 +283,16 @@ def _install_homeassistant_stubs() -> None:
             parse_date(value)
             return value
 
+    class TextSelector(Selector):
+        selector_type = "text"
+
+        def __call__(self, value: Any) -> Any:
+            if self.config.get("multiple"):
+                if not isinstance(value, list):
+                    raise vol.Invalid("invalid_list")
+                return [str(item) for item in value]
+            return str(value)
+
     def custom_serializer(value: Any) -> Any:
         if value is str:
             return {"type": "string"}
@@ -341,6 +355,7 @@ def _install_homeassistant_stubs() -> None:
     config_validation.custom_serializer = custom_serializer
     selector.Selector = Selector
     selector.DateSelector = DateSelector
+    selector.TextSelector = TextSelector
     device_registry.DeviceInfo = DeviceInfo
     http.StaticPathConfig = StaticPathConfig
     entity.Entity = Entity
@@ -348,6 +363,7 @@ def _install_homeassistant_stubs() -> None:
     sensor.SensorEntity = SensorEntity
     sensor.SensorDeviceClass = SensorDeviceClass
     sensor.SensorStateClass = SensorStateClass
+    binary_sensor.BinarySensorEntity = BinarySensorEntity
     websocket_api.websocket_command = websocket_command
     websocket_api.async_register_command = async_register_command
     dt.utcnow = utcnow
@@ -359,6 +375,7 @@ def _install_homeassistant_stubs() -> None:
     components.frontend = frontend
     components.http = http
     components.sensor = sensor
+    components.binary_sensor = binary_sensor
     components.websocket_api = websocket_api
     helpers.config_validation = config_validation
     helpers.selector = selector

@@ -10,6 +10,7 @@ from custom_components.infant_care.const import (
     STORAGE_KEY,
     STORAGE_VERSION,
 )
+import custom_components.infant_care.store as store_module
 from custom_components.infant_care.store import (
     CareEvent,
     CareTimer,
@@ -63,11 +64,16 @@ async def test_store_persists_versioned_child_profiles(hass) -> None:
         reloaded.children[0].dehydration_window
         == DEFAULT_DEHYDRATION_WINDOW
     )
+    state = reloaded.get_alert_state(child.id)
+    assert state is not None
+    assert state.dehydration_active is False
+    assert state.origin == state.dehydration_since
 
     stored = hass.storage_data[(STORAGE_KEY, STORAGE_VERSION)]
     assert stored["children"][0]["date_of_birth"] == "2025-01-02"
     assert stored["language"] == "de"
     assert stored["events"] == []
+    assert stored["alerts"][0]["child_id"] == child.id
 
 
 async def test_version_one_storage_migrates_without_losing_children(hass) -> None:
@@ -187,6 +193,45 @@ async def test_version_two_storage_migrates_without_losing_events(hass) -> None:
     assert store.get_events("child-1") == (event,)
     assert store.timers == ()
     assert (STORAGE_KEY, 2) not in hass.storage_data
+    assert (STORAGE_KEY, STORAGE_VERSION) in hass.storage_data
+
+
+async def test_version_three_storage_migrates_alert_state(
+    hass, monkeypatch
+) -> None:
+    now = datetime(2025, 1, 2, 10, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(store_module.dt_util, "utcnow", lambda: now)
+    child = _child()
+    child_data = child.to_dict()
+    child_data.pop("alert_targets")
+    event = _event("event-1", child.id, EVENT_TYPE_DIAPER, 10)
+    timer = _timer("timer-1", child.id)
+    hass.storage_data[(STORAGE_KEY, 3)] = {
+        "language": "de",
+        "children": [child_data],
+        "events": [event.to_dict()],
+        "timers": [timer.to_dict()],
+    }
+
+    store = InfantCareStore(hass)
+
+    assert await store.async_load() is True
+    assert store.children == (child,)
+    assert store.get_events() == (event,)
+    assert store.get_timer(timer.id) == timer
+    state = store.get_alert_state(child.id)
+    assert state is not None
+    assert state.origin == now
+    assert state.dehydration_since == now
+    assert state.dehydration_active is False
+
+    state.dehydration_since = now + timedelta(hours=1)
+    state.dehydration_active = True
+    await store.async_update_alert_state(state)
+    reloaded = InfantCareStore(hass)
+    await reloaded.async_load()
+    assert reloaded.get_alert_state(child.id) == state
+    assert (STORAGE_KEY, 3) not in hass.storage_data
     assert (STORAGE_KEY, STORAGE_VERSION) in hass.storage_data
 
 
