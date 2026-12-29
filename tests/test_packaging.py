@@ -1,8 +1,16 @@
 import json
 from pathlib import Path
 
+import yaml
+
 from custom_components.infant_care import CARD_DIR, async_setup
-from custom_components.infant_care.const import CARD_URL_PATH
+from custom_components.infant_care.const import (
+    CARD_URL_PATH,
+    EVENT_TYPES,
+    SERVICE_DELETE_EVENT,
+    SERVICE_LOG_EVENT,
+    SERVICE_UPDATE_EVENT,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -48,3 +56,52 @@ def test_hacs_metadata_matches_integration_manifest() -> None:
         / manifest["domain"]
         / "manifest.json"
     ).is_file()
+
+
+def test_services_metadata_matches_translations_and_schemas() -> None:
+    integration_dir = ROOT / "custom_components" / "infant_care"
+    metadata = yaml.safe_load(
+        (integration_dir / "services.yaml").read_text(encoding="utf-8")
+    )
+    strings = json.loads(
+        (integration_dir / "strings.json").read_text(encoding="utf-8")
+    )
+    german = json.loads(
+        (integration_dir / "translations" / "de.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert strings == german
+    assert set(metadata) == {
+        SERVICE_LOG_EVENT,
+        SERVICE_UPDATE_EVENT,
+        SERVICE_DELETE_EVENT,
+    }
+    expected_required = {
+        SERVICE_LOG_EVENT: {"child_id", "type", "fields"},
+        SERVICE_UPDATE_EVENT: {"event_id"},
+        SERVICE_DELETE_EVENT: {"event_id"},
+    }
+    for service_name, definition in metadata.items():
+        translated = strings["services"][service_name]
+        assert translated["name"]
+        assert translated["description"]
+        assert set(definition["fields"]) == set(translated["fields"])
+        for field_name in definition["fields"]:
+            assert translated["fields"][field_name]["name"]
+        required = {
+            field_name
+            for field_name, field in definition["fields"].items()
+            if field.get("required")
+        }
+        assert required == expected_required[service_name]
+
+    selector = metadata[SERVICE_LOG_EVENT]["fields"]["type"]["selector"][
+        "select"
+    ]
+    assert set(selector["options"]) == set(EVENT_TYPES)
+    option_translations = strings["selector"][selector["translation_key"]][
+        "options"
+    ]
+    assert set(option_translations) == set(EVENT_TYPES)

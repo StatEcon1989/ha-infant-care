@@ -1,0 +1,67 @@
+log_event:
+  fields:
+    child_id:
+      required: true
+      selector:
+        text:
+    type:
+      required: true
+      selector: &event_type_selector
+        select:
+          translation_key: "infant_care_event_types"
+          options:
+            - "diaper"
+            - "temperature"
+            - "weight"
+            - "height"
+            - "medication"
+            - "breastfeeding"
+            - "bottle"
+            - "solids"
+            - "sleep"
+    fields:
+      required: true
+      selector:
+        object:
+    caregiver:
+      selector:
+        text:
+    comment:
+      selector:
+        text:
+          multiline: true
+    timestamp:
+      selector:
+        datetime:
+
+update_event:
+  fields:
+    event_id:
+      required: true
+      selector:
+        text:
+    child_id:
+      selector:
+        text:
+    type:
+      selector: *event_type_selector
+    fields:
+      selector:
+        object:
+    caregiver:
+      selector:
+        text:
+    comment:
+      selector:
+        text:
+          multiline: true
+    timestamp:
+      selector:
+        datetime:
+
+delete_event:
+  fields:
+    event_id:
+      required: true
+      selector:
+        text:

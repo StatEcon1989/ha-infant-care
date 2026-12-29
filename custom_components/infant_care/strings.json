@@ -1,0 +1,205 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Infant Care einrichten",
+        "description": "Wähle die Sprache der Integration. Kindesprofile fügst du anschließend über die Integrationsoptionen hinzu.",
+        "data": {
+          "language": "Sprache"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Infant Care ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Infant Care konfigurieren",
+        "menu_options": {
+          "add_child": "Kindesprofil hinzufügen",
+          "edit_child": "Kindesprofil bearbeiten",
+          "language": "Sprache ändern"
+        }
+      },
+      "add_child": {
+        "title": "Kindesprofil hinzufügen",
+        "data": {
+          "name": "Name",
+          "date_of_birth": "Geburtsdatum (JJJJ-MM-TT)",
+          "fever_threshold": "Fieber-Schwellenwert in °C",
+          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden"
+        }
+      },
+      "edit_child": {
+        "title": "Kindesprofil auswählen",
+        "data": {
+          "child_id": "Kindesprofil"
+        }
+      },
+      "edit_child_details": {
+        "title": "Kindesprofil bearbeiten",
+        "data": {
+          "name": "Name",
+          "date_of_birth": "Geburtsdatum (JJJJ-MM-TT)",
+          "fever_threshold": "Fieber-Schwellenwert in °C",
+          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden"
+        }
+      },
+      "language": {
+        "title": "Sprache ändern",
+        "data": {
+          "language": "Sprache"
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Bitte gib einen Namen ein."
+    },
+    "abort": {
+      "no_children": "Es sind noch keine Kindesprofile vorhanden.",
+      "unknown_child": "Das ausgewählte Kindesprofil wurde nicht gefunden."
+    }
+  },
+  "services": {
+    "log_event": {
+      "name": "Pflegeeintrag hinzufügen",
+      "description": "Protokolliert einen neuen Pflegeeintrag für ein Kindesprofil.",
+      "fields": {
+        "child_id": {
+          "name": "Kindesprofil-ID",
+          "description": "ID des Kindesprofils, für das der Eintrag gilt."
+        },
+        "type": {
+          "name": "Ereignisart",
+          "description": "Art des Pflegeeintrags."
+        },
+        "fields": {
+          "name": "Felder",
+          "description": "Ereignisspezifische Werte als JSON-Objekt."
+        },
+        "caregiver": {
+          "name": "Betreuende Person",
+          "description": "Name oder HA-Benutzer; standardmäßig der angemeldete Benutzer."
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Optionaler Kommentar zum Eintrag."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Eintrags; standardmäßig jetzt."
+        }
+      }
+    },
+    "update_event": {
+      "name": "Pflegeeintrag bearbeiten",
+      "description": "Ändert einen vorhandenen Pflegeeintrag. Nicht übermittelte Werte bleiben unverändert.",
+      "fields": {
+        "event_id": {
+          "name": "Eintrags-ID",
+          "description": "ID des zu bearbeitenden Pflegeeintrags."
+        },
+        "child_id": {
+          "name": "Kindesprofil-ID",
+          "description": "Neue ID des Kindesprofils oder unverändert lassen."
+        },
+        "type": {
+          "name": "Ereignisart",
+          "description": "Neue Ereignisart oder unverändert lassen."
+        },
+        "fields": {
+          "name": "Felder",
+          "description": "Vollständiges neues Feldobjekt oder unverändert lassen."
+        },
+        "caregiver": {
+          "name": "Betreuende Person",
+          "description": "Name oder HA-Benutzer der betreuenden Person."
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Neuer Kommentar; null entfernt den vorhandenen Kommentar."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Neuer Zeitpunkt oder unverändert lassen."
+        }
+      }
+    },
+    "delete_event": {
+      "name": "Pflegeeintrag löschen",
+      "description": "Löscht einen Pflegeeintrag dauerhaft.",
+      "fields": {
+        "event_id": {
+          "name": "Eintrags-ID",
+          "description": "ID des zu löschenden Pflegeeintrags."
+        }
+      }
+    }
+  },
+  "selector": {
+    "infant_care_event_types": {
+      "options": {
+        "diaper": "Windel",
+        "temperature": "Temperatur",
+        "weight": "Gewicht",
+        "height": "Größe",
+        "medication": "Medikament",
+        "breastfeeding": "Stillen",
+        "bottle": "Flasche",
+        "solids": "Beikost",
+        "sleep": "Schlaf"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_diaper": {
+        "name": "Letzter Windelwechsel"
+      },
+      "last_feeding": {
+        "name": "Letzte Fütterung"
+      },
+      "last_medication": {
+        "name": "Letzte Medikamentengabe"
+      },
+      "last_temperature": {
+        "name": "Letzte Temperaturmessung"
+      },
+      "current_sleep_state": {
+        "name": "Aktueller Schlafstatus",
+        "state": {
+          "awake": "Wach",
+          "sleeping": "Schläft"
+        }
+      },
+      "active_timer_count": {
+        "name": "Aktive Timer"
+      },
+      "last_weight": {
+        "name": "Letztes Gewicht"
+      },
+      "last_height": {
+        "name": "Letzte Körpergröße"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Infant Care ist noch nicht bereit."
+    },
+    "unknown_child": {
+      "message": "Das Kindesprofil wurde nicht gefunden."
+    },
+    "invalid_event_fields": {
+      "message": "Die Felder für diesen Eintrag sind ungültig."
+    },
+    "invalid_sleep_range": {
+      "message": "Das Schlafende muss nach dem Schlafbeginn liegen."
+    },
+    "event_not_found": {
+      "message": "Der Pflegeeintrag wurde nicht gefunden."
+    }
+  }
+}
