@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -12,9 +12,12 @@ from custom_components.infant_care.const import (
 )
 from custom_components.infant_care.store import (
     CareEvent,
+    CareTimer,
     ChildProfile,
     EventNotFoundError,
     InfantCareStore,
+    TimerNotFoundError,
+    TimerStatus,
 )
 
 
@@ -138,3 +141,78 @@ async def test_event_queries_filter_and_sort(hass) -> None:
         end=datetime(2025, 1, 2, 11, 30, tzinfo=timezone.utc),
     ) == (first_diaper,)
     assert store.latest_event("child-1", (EVENT_TYPE_DIAPER,)) == last_diaper
+
+
+def _timer(
+    timer_id: str,
+    child_id: str,
+    status: TimerStatus = TimerStatus.RUNNING,
+) -> CareTimer:
+    now = datetime(2025, 1, 2, 10, 0, tzinfo=timezone.utc)
+    return CareTimer(
+        id=timer_id,
+        child_id=child_id,
+        label="Feeding",
+        duration_seconds=300,
+        status=status,
+        end_time=None if status is TimerStatus.PAUSED else now + timedelta(seconds=300),
+        target=("notify.mobile",),
+        escalation_window_seconds=60,
+        escalation_target=("notify.desktop",),
+        paused_remaining_seconds=120 if status is TimerStatus.PAUSED else 0,
+        paused_status=(
+            TimerStatus.RUNNING if status is TimerStatus.PAUSED else None
+        ),
+        escalation_end=(
+            now + timedelta(seconds=360)
+            if status is TimerStatus.FIRED
+            else None
+        ),
+    )
+
+
+async def test_version_two_storage_migrates_without_losing_events(hass) -> None:
+    child = _child()
+    event = _event("event-1", "child-1", EVENT_TYPE_DIAPER, 10)
+    hass.storage_data[(STORAGE_KEY, 2)] = {
+        "language": "de",
+        "children": [child.to_dict()],
+        "events": [event.to_dict()],
+    }
+
+    store = InfantCareStore(hass)
+
+    assert await store.async_load() is True
+    assert store.children == (child,)
+    assert store.get_events("child-1") == (event,)
+    assert store.timers == ()
+    assert (STORAGE_KEY, 2) not in hass.storage_data
+    assert (STORAGE_KEY, STORAGE_VERSION) in hass.storage_data
+
+
+async def test_timer_round_trip_countdown_filter_and_delete(hass) -> None:
+    store = InfantCareStore(hass)
+    await store.async_add_child(_child("child-1"))
+    await store.async_add_child(_child("child-2"))
+    running = _timer("running", "child-1")
+    paused = _timer("paused", "child-2", TimerStatus.PAUSED)
+    await store.async_add_timer(running)
+    await store.async_add_timer(paused)
+
+    assert CareTimer.from_dict(running.to_dict()) == running
+    assert running.remaining_seconds(
+        datetime(2025, 1, 2, 10, 1, tzinfo=timezone.utc)
+    ) == 240
+    assert paused.remaining_seconds(
+        datetime(2025, 1, 2, 10, 1, tzinfo=timezone.utc)
+    ) == 120
+    assert store.get_timers("child-2") == (paused,)
+
+    reloaded = InfantCareStore(hass)
+    await reloaded.async_load()
+    assert reloaded.timers == (running, paused)
+
+    await reloaded.async_delete_timer(running.id)
+    assert reloaded.get_timer(running.id) is None
+    with pytest.raises(TimerNotFoundError):
+        await reloaded.async_delete_timer(running.id)

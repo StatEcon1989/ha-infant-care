@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from .const import CARD_URL_PATH, DEFAULT_LANGUAGE, DOMAIN, PLATFORMS
 from .services import async_register_services, async_unregister_services
 from .store import InfantCareData, InfantCareStore
+from .timers import async_setup_timers, async_unload_timers
 from .websocket import async_register_websocket_commands
 
 CARD_DIR = Path(__file__).parent / "www" / "infant-care-card"
@@ -124,6 +125,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_services(hass)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_setup_timers(hass, store)
     await _async_register_card(hass)
     return True
 
@@ -132,6 +134,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
 
+    await async_unload_timers(hass)
     await _async_unregister_card(hass)
     async_unregister_services(hass)
     domain_data = hass.data.get(DOMAIN, {})

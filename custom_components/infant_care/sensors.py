@@ -31,8 +31,9 @@ from .const import (
     EVENT_TYPE_SOLIDS,
     EVENT_TYPE_TEMPERATURE,
     EVENT_TYPE_WEIGHT,
+    TIMER_STATUSES,
 )
-from .store import CareEvent, ChildProfile, InfantCareStore
+from .store import CareEvent, CareTimer, ChildProfile, InfantCareStore
 
 ValueFunction = Callable[[InfantCareStore, str, datetime], Any]
 AttributesFunction = Callable[
@@ -144,7 +145,7 @@ def _sleep_state_attributes(
 def _active_timer_count_value(
     store: InfantCareStore, child_id: str, now: datetime
 ) -> int:
-    return 0
+    return len(store.get_timers(child_id))
 
 
 def _empty_attributes(
@@ -267,10 +268,124 @@ class InfantCareSensor(SensorEntity):
         self.async_write_ha_state()
 
 
+@dataclass(frozen=True, slots=True)
+class TimerSensorDescription:
+    key: str
+    device_class: SensorDeviceClass | None = None
+    state_class: SensorStateClass | None = None
+    native_unit_of_measurement: str | None = None
+    options: tuple[str, ...] = ()
+
+
+TIMER_SENSOR_DESCRIPTIONS = (
+    TimerSensorDescription(
+        "timer_remaining",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+    ),
+    TimerSensorDescription(
+        "timer_end",
+        device_class=SensorDeviceClass.TIMESTAMP,
+    ),
+    TimerSensorDescription(
+        "timer_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=TIMER_STATUSES,
+    ),
+)
+
+
+class InfantCareTimerSensor(SensorEntity):
+    _attr_should_poll = False
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        store: InfantCareStore,
+        timer: CareTimer,
+        description: TimerSensorDescription,
+    ) -> None:
+        self._store = store
+        self._timer_id = timer.id
+        self._child_id = timer.child_id
+        self.description = description
+        self._attr_unique_id = f"{timer.id}_{description.key}"
+        self._attr_translation_key = description.key
+        self._attr_translation_placeholders = {"label": timer.label}
+        child = next(
+            (
+                child
+                for child in store.children
+                if child.id == timer.child_id
+            ),
+            None,
+        )
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, timer.child_id)},
+            name=child.name if child else timer.child_id,
+        )
+        self._attr_device_class = description.device_class
+        self._attr_state_class = description.state_class
+        self._attr_native_unit_of_measurement = (
+            description.native_unit_of_measurement
+        )
+        self._attr_options = (
+            list(description.options) if description.options else None
+        )
+
+    @property
+    def _timer(self) -> CareTimer | None:
+        return self._store.get_timer(self._timer_id)
+
+    @property
+    def available(self) -> bool:
+        return self._timer is not None
+
+    @property
+    def native_value(self) -> Any:
+        timer = self._timer
+        if timer is None:
+            return None
+        if self.description.key == "timer_remaining":
+            return timer.remaining_seconds(dt_util.utcnow())
+        if self.description.key == "timer_end":
+            return timer.end_time
+        return timer.status.value
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        timer = self._timer
+        if timer is None:
+            return {}
+        return {
+            "child_id": timer.child_id,
+            "label": timer.label,
+            "duration_seconds": timer.duration_seconds,
+            "target": list(timer.target),
+            "escalation_target": list(timer.escalation_target),
+            "escalation_window_seconds": timer.escalation_window_seconds,
+            "escalation_end": (
+                timer.escalation_end.isoformat()
+                if timer.escalation_end
+                else None
+            ),
+            "paused_remaining_seconds": timer.paused_remaining_seconds,
+        }
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(
+            self._store.async_add_listener(self._handle_store_update)
+        )
+
+    @callback
+    def _handle_store_update(self) -> None:
+        self.async_write_ha_state()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
-    async_add_entities: Callable[[list[InfantCareSensor]], None],
+    async_add_entities: Callable[[list[Any]], None],
 ) -> None:
     store = hass.data[DOMAIN][entry.entry_id]
     entities = [
@@ -279,3 +394,25 @@ async def async_setup_entry(
         for description in SENSOR_DESCRIPTIONS
     ]
     async_add_entities(entities)
+    timer_entities: dict[str, list[InfantCareTimerSensor]] = {}
+
+    @callback
+    def reconcile_timer_entities() -> None:
+        current = {timer.id: timer for timer in store.get_timers()}
+        for timer_id, timer in current.items():
+            if timer_id not in timer_entities:
+                created = [
+                    InfantCareTimerSensor(store, timer, description)
+                    for description in TIMER_SENSOR_DESCRIPTIONS
+                ]
+                timer_entities[timer_id] = created
+                async_add_entities(created)
+
+        for timer_id in set(timer_entities) - set(current):
+            for entity in timer_entities.pop(timer_id):
+                hass.async_create_task(entity.async_remove())
+
+    entry.async_on_unload(
+        store.async_add_listener(reconcile_timer_entities)
+    )
+    reconcile_timer_entities()

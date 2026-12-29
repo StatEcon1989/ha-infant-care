@@ -95,7 +95,7 @@ Disabling, reloading, and updating preserve stored data. Explicitly deleting the
 ## 6. Entities and Services Summary
 
 - Sensors per child: last diaper change, last feeding, last medication, last temperature, current sleep state, active timer count.
-- Timer entities per active timer: remaining seconds, status.
+- Timer entities per active timer: remaining seconds, end time, status.
 - Binary sensors per child: fever alert active, dehydration alert active.
 - Services: log_event, update_event, delete_event, start_timer, snooze_timer, cancel_timer, pause_timer, resume_timer, acknowledge_timer.
 - Events fired on the HA event bus for automation use: event logged, timer fired, alert triggered.
@@ -117,6 +117,10 @@ Disabling, reloading, and updating preserve stored data. Explicitly deleting the
 ### Phase 4: Timers
 
 - Integration-managed timers with snooze, escalation, per-timer device targets, timer entities and services.
+- **Implemented in 0.0.8:** all duration and escalation-window fields are positive whole seconds. Snooze defaults to 60 seconds and the escalation window to 300 seconds. `start_timer` optionally returns the new `timer_id` as response data.
+- Notify targets accept bare notify-service names or full `notify.<service>` IDs. The initial alert uses `target`; every escalation uses the union of `target` and `escalation_target` and repeats each configured window until acknowledgement, cancellation, or snooze.
+- Storage version 3 persists timers and migrates versions 1 and 2 without losing profiles or events. Running/snoozed timers restore from `end_time`; paused timers preserve remaining seconds and prior status; fired timers preserve `escalation_end`. Countdown entity refreshes do not write storage every second.
+- Each stored timer exposes remaining-seconds, end-time, and status entities. Running, paused, snoozed, and fired timers count as active; fired timers remain stored until acknowledged or cancelled. `infant_care_timer_fired` fires for both initial expiry and every escalation, with an `escalation` boolean in its payload.
 
 ### Phase 5: Health alerts
 
@@ -130,7 +134,7 @@ Disabling, reloading, and updating preserve stored data. Explicitly deleting the
 
 - Unit tests for storage, timers, and alert logic, README with install and usage docs, HACS-compatible repository structure, versioned releases.
 - **Integration branding:** add and validate `custom_components/infant_care/brand/icon.png` and `icon@2x.png`, with dark or logo variants where required, so the integration icon is visible in both HACS and Home Assistant. Local integration brand images require Home Assistant 2026.3 or newer; either raise and document the minimum Home Assistant version accordingly or provide a fallback through `home-assistant/brands` for older supported versions. Verify the icon in the HACS listing and under **Settings > Devices & services**, not only by checking that the files exist.
-- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.7` for manifest version `0.0.7`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
+- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.8` for manifest version `0.0.8`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
 
 ## 8. Repository Structure for the Coding Agent
 

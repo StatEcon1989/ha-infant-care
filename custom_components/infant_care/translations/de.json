@@ -136,6 +136,90 @@
           "description": "ID des zu löschenden Pflegeeintrags."
         }
       }
+    },
+    "start_timer": {
+      "name": "Timer starten",
+      "description": "Startet einen Timer für ein Kinderprofil und benachrichtigt die ausgewählten Notify-Dienste.",
+      "fields": {
+        "child_id": {
+          "name": "Kindesprofil-ID",
+          "description": "ID des Kindesprofils, für das der Timer gilt."
+        },
+        "label": {
+          "name": "Bezeichnung",
+          "description": "Name des Timers in Entities und Benachrichtigungen."
+        },
+        "duration": {
+          "name": "Dauer in Sekunden",
+          "description": "Zeit bis zur ersten Erinnerung."
+        },
+        "target": {
+          "name": "Notify-Dienste",
+          "description": "Liste wie notify.mobile_app_pixel oder mobile_app_pixel."
+        },
+        "escalation_window": {
+          "name": "Eskalationsfenster in Sekunden",
+          "description": "Wartezeit zwischen Erinnerungen nach dem Auslösen; Standard ist 300 Sekunden."
+        },
+        "escalation_target": {
+          "name": "Zusätzliche Notify-Dienste",
+          "description": "Optionale zusätzliche Dienste ab der ersten Eskalation."
+        }
+      }
+    },
+    "snooze_timer": {
+      "name": "Timer verschieben",
+      "description": "Verschiebt die nächste Erinnerung eines Timers.",
+      "fields": {
+        "timer_id": {
+          "name": "Timer-ID",
+          "description": "ID aus der Antwort von start_timer."
+        },
+        "duration": {
+          "name": "Dauer in Sekunden",
+          "description": "Zeit bis zur nächsten Erinnerung; Standard ist 60 Sekunden."
+        }
+      }
+    },
+    "cancel_timer": {
+      "name": "Timer abbrechen",
+      "description": "Bricht einen Timer ab und entfernt seine Entities.",
+      "fields": {
+        "timer_id": {
+          "name": "Timer-ID",
+          "description": "ID aus der Antwort von start_timer."
+        }
+      }
+    },
+    "pause_timer": {
+      "name": "Timer pausieren",
+      "description": "Pausiert einen laufenden oder verschobenen Timer.",
+      "fields": {
+        "timer_id": {
+          "name": "Timer-ID",
+          "description": "ID aus der Antwort von start_timer."
+        }
+      }
+    },
+    "resume_timer": {
+      "name": "Timer fortsetzen",
+      "description": "Setzt einen pausierten Timer mit der verbleibenden Zeit fort.",
+      "fields": {
+        "timer_id": {
+          "name": "Timer-ID",
+          "description": "ID aus der Antwort von start_timer."
+        }
+      }
+    },
+    "acknowledge_timer": {
+      "name": "Timer bestätigen",
+      "description": "Bestätigt einen abgelaufenen Timer und beendet weitere Eskalationen.",
+      "fields": {
+        "timer_id": {
+          "name": "Timer-ID",
+          "description": "ID aus der Antwort von start_timer."
+        }
+      }
     }
   },
   "selector": {
@@ -182,6 +266,21 @@
       },
       "last_height": {
         "name": "Letzte Körpergröße"
+      },
+      "timer_remaining": {
+        "name": "{label} – Restzeit"
+      },
+      "timer_end": {
+        "name": "{label} – Endzeit"
+      },
+      "timer_status": {
+        "name": "{label} – Timerstatus",
+        "state": {
+          "running": "Aktiv",
+          "paused": "Pausiert",
+          "fired": "Abgelaufen",
+          "snoozed": "Verschoben"
+        }
       }
     }
   },
@@ -200,6 +299,20 @@
     },
     "event_not_found": {
       "message": "Der Pflegeeintrag wurde nicht gefunden."
+    },
+    "unknown_timer": {
+      "message": "Der Timer wurde nicht gefunden."
+    },
+    "invalid_timer_state": {
+      "message": "Diese Aktion ist im aktuellen Timerstatus nicht zulässig."
+    },
+    "invalid_timer_target": {
+      "message": "Das Benachrichtigungsziel ist ungültig."
     }
+  },
+  "common": {
+    "timer_title": "Infant Care – {label}",
+    "timer_fired": "Timer „{label}“ ist abgelaufen.",
+    "timer_escalated": "Timer „{label}“ ist immer noch nicht bestätigt. Bitte prüfe den Eintrag."
   }
 }

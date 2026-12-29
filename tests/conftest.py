@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from copy import deepcopy
 from datetime import date as date_type, datetime, timezone
 from enum import StrEnum
@@ -116,6 +117,11 @@ def _install_homeassistant_stubs() -> None:
     class HomeAssistant:
         pass
 
+    class SupportsResponse(StrEnum):
+        NONE = "none"
+        OPTIONAL = "optional"
+        ONLY = "only"
+
     class HomeAssistantError(Exception):
         def __init__(
             self,
@@ -198,6 +204,11 @@ def _install_homeassistant_stubs() -> None:
             if not hasattr(self, "_remove_callbacks"):
                 self._remove_callbacks = []
             self._remove_callbacks.append(function)
+
+        async def async_remove(self) -> None:
+            self.removed = True
+            for function in getattr(self, "_remove_callbacks", []):
+                function()
 
         def async_write_ha_state(self) -> None:
             self.state_writes = getattr(self, "state_writes", 0) + 1
@@ -318,6 +329,7 @@ def _install_homeassistant_stubs() -> None:
     const.UnitOfMass = UnitOfMass
     const.UnitOfLength = UnitOfLength
     core.HomeAssistant = HomeAssistant
+    core.SupportsResponse = SupportsResponse
     core.ServiceCall = FakeServiceCall
     core.Context = FakeContext
     core.callback = callback
@@ -366,10 +378,12 @@ class FakeServiceRegistry:
         service: str,
         handler: Any,
         schema: Any = None,
+        supports_response: Any = None,
     ) -> None:
         self._services[(domain, service)] = {
             "handler": handler,
             "schema": schema,
+            "supports_response": supports_response,
         }
 
     def async_remove(self, domain: str, service: str) -> None:
@@ -536,6 +550,9 @@ class FakeHass:
         self.auth = FakeAuth()
         self.http = FakeHttp()
         self.websocket_commands: dict[str, Any] = {}
+
+    def async_create_task(self, coroutine: Any) -> asyncio.Task:
+        return asyncio.create_task(coroutine)
 
 
 _install_homeassistant_stubs()

@@ -1,4 +1,5 @@
-from datetime import date, datetime, timezone
+import asyncio
+from datetime import date, datetime, timedelta, timezone
 
 from custom_components.infant_care.const import (
     DOMAIN,
@@ -16,8 +17,10 @@ from custom_components.infant_care.sensors import async_setup_entry
 import custom_components.infant_care.sensors as sensors
 from custom_components.infant_care.store import (
     CareEvent,
+    CareTimer,
     ChildProfile,
     InfantCareStore,
+    TimerStatus,
 )
 
 
@@ -223,3 +226,77 @@ async def test_last_feeding_includes_solids(hass, config_entry) -> None:
     )
     assert feeding_sensor.native_value == timestamp
     assert feeding_sensor.extra_state_attributes["food"] == "Pear"
+
+
+async def test_timer_entities_and_active_count_follow_store(
+    hass, config_entry, monkeypatch
+) -> None:
+    now = datetime(2025, 1, 2, 12, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(sensors.dt_util, "utcnow", lambda: now)
+    store, entities = await _setup_sensors(
+        hass,
+        config_entry,
+        children=(_child("child-1"), _child("child-2")),
+    )
+    end_time = now + timedelta(seconds=300)
+    timer = CareTimer(
+        id="timer-1",
+        child_id="child-1",
+        label="Feeding",
+        duration_seconds=300,
+        status=TimerStatus.RUNNING,
+        end_time=end_time,
+        target=("notify.mobile",),
+        escalation_window_seconds=60,
+        escalation_target=("notify.desktop",),
+    )
+
+    await store.async_add_timer(timer)
+
+    timer_entities = [
+        entity
+        for entity in entities
+        if isinstance(entity, sensors.InfantCareTimerSensor)
+    ]
+    assert len(timer_entities) == 3
+    by_key = {entity.description.key: entity for entity in timer_entities}
+    assert by_key["timer_remaining"].native_value == 300
+    assert by_key["timer_end"].native_value == end_time
+    assert by_key["timer_status"].native_value == "running"
+    assert by_key["timer_remaining"]._attr_translation_placeholders == {
+        "label": "Feeding"
+    }
+    active_counts = {
+        entity._child_id: entity.native_value
+        for entity in entities
+        if entity.description.key == "active_timer_count"
+    }
+    assert active_counts == {"child-1": 1, "child-2": 0}
+
+    monkeypatch.setattr(
+        sensors.dt_util,
+        "utcnow",
+        lambda: now + timedelta(seconds=60),
+    )
+    assert by_key["timer_remaining"].native_value == 240
+
+    timer.status = TimerStatus.FIRED
+    timer.escalation_end = now + timedelta(seconds=360)
+    await store.async_update_timer(timer)
+    assert by_key["timer_remaining"].native_value == 0
+    assert by_key["timer_status"].native_value == "fired"
+    assert by_key["timer_status"].extra_state_attributes[
+        "escalation_end"
+    ] == (now + timedelta(seconds=360)).isoformat()
+
+    await store.async_delete_timer(timer.id)
+    await asyncio.sleep(0)
+
+    assert all(entity.removed for entity in timer_entities)
+    assert all(not entity.available for entity in timer_entities)
+    active_counts = {
+        entity._child_id: entity.native_value
+        for entity in entities
+        if entity.description.key == "active_timer_count"
+    }
+    assert active_counts == {"child-1": 0, "child-2": 0}
