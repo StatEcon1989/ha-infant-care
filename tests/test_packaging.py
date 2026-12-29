@@ -7,8 +7,14 @@ from custom_components.infant_care import CARD_DIR, async_setup
 from custom_components.infant_care.const import (
     CARD_URL_PATH,
     EVENT_TYPES,
+    SERVICE_ACKNOWLEDGE_TIMER,
+    SERVICE_CANCEL_TIMER,
     SERVICE_DELETE_EVENT,
     SERVICE_LOG_EVENT,
+    SERVICE_PAUSE_TIMER,
+    SERVICE_RESUME_TIMER,
+    SERVICE_SNOOZE_TIMER,
+    SERVICE_START_TIMER,
     SERVICE_UPDATE_EVENT,
 )
 
@@ -82,11 +88,28 @@ def test_services_metadata_matches_translations_and_schemas() -> None:
         SERVICE_LOG_EVENT,
         SERVICE_UPDATE_EVENT,
         SERVICE_DELETE_EVENT,
+        SERVICE_START_TIMER,
+        SERVICE_SNOOZE_TIMER,
+        SERVICE_CANCEL_TIMER,
+        SERVICE_PAUSE_TIMER,
+        SERVICE_RESUME_TIMER,
+        SERVICE_ACKNOWLEDGE_TIMER,
     }
     expected_required = {
         SERVICE_LOG_EVENT: {"child_id", "type", "fields"},
         SERVICE_UPDATE_EVENT: {"event_id"},
         SERVICE_DELETE_EVENT: {"event_id"},
+        SERVICE_START_TIMER: {
+            "child_id",
+            "label",
+            "duration",
+            "target",
+        },
+        SERVICE_SNOOZE_TIMER: {"timer_id"},
+        SERVICE_CANCEL_TIMER: {"timer_id"},
+        SERVICE_PAUSE_TIMER: {"timer_id"},
+        SERVICE_RESUME_TIMER: {"timer_id"},
+        SERVICE_ACKNOWLEDGE_TIMER: {"timer_id"},
     }
     for service_name, definition in metadata.items():
         translated = strings["services"][service_name]

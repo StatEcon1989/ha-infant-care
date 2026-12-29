@@ -65,3 +65,80 @@ delete_event:
       required: true
       selector:
         text:
+
+start_timer:
+  fields:
+    child_id:
+      required: true
+      selector:
+        text:
+    label:
+      required: true
+      selector:
+        text:
+    duration:
+      required: true
+      selector:
+        number:
+          min: 1
+          step: 1
+          mode: box
+          unit_of_measurement: "s"
+    target:
+      required: true
+      selector:
+        text:
+          multiple: true
+    escalation_window:
+      selector:
+        number:
+          min: 1
+          step: 1
+          mode: box
+          unit_of_measurement: "s"
+    escalation_target:
+      selector:
+        text:
+          multiple: true
+
+snooze_timer:
+  fields:
+    timer_id:
+      required: true
+      selector:
+        text:
+    duration:
+      selector:
+        number:
+          min: 1
+          step: 1
+          mode: box
+          unit_of_measurement: "s"
+
+cancel_timer:
+  fields:
+    timer_id:
+      required: true
+      selector:
+        text:
+
+pause_timer:
+  fields:
+    timer_id:
+      required: true
+      selector:
+        text:
+
+resume_timer:
+  fields:
+    timer_id:
+      required: true
+      selector:
+        text:
+
+acknowledge_timer:
+  fields:
+    timer_id:
+      required: true
+      selector:
+        text:

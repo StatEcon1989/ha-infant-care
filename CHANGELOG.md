@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.0.8
+
+- Added persistent, parallel countdown timers with six services for starting, snoozing, cancelling, pausing, resuming, and acknowledging timers.
+- Added per-timer remaining-time, end-time, and status entities plus per-child active timer counts.
+- Added German timer notifications, repeated escalation with optional additional notify targets, and the `infant_care_timer_fired` event-bus event.
+- Added storage version 3 with timer persistence, restart recovery, and migration from versions 1 and 2.
+
 ## 0.0.7
 
 - Fixed automatic card loading by managing a storage-backed Lovelace resource, adopting existing manual card URLs without duplication and retaining the frontend-module fallback for YAML resource mode.

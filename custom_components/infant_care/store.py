@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
+from enum import StrEnum
+import math
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -11,12 +13,17 @@ from homeassistant.helpers.storage import Store
 from .const import (
     DEFAULT_CAREGIVER,
     DEFAULT_DEHYDRATION_WINDOW,
+    DEFAULT_ESCALATION_WINDOW,
     DEFAULT_FEVER_THRESHOLD,
     DEFAULT_LANGUAGE,
     EVENT_TYPE_SLEEP,
     STORAGE_KEY,
     STORAGE_VERSION,
     SUPPORTED_LANGUAGES,
+    TIMER_STATUS_FIRED,
+    TIMER_STATUS_PAUSED,
+    TIMER_STATUS_RUNNING,
+    TIMER_STATUS_SNOOZED,
 )
 
 
@@ -25,6 +32,10 @@ class ChildNotFoundError(ValueError):
 
 
 class EventNotFoundError(ValueError):
+    pass
+
+
+class TimerNotFoundError(ValueError):
     pass
 
 
@@ -129,17 +140,106 @@ class CareEvent:
         )
 
 
+class TimerStatus(StrEnum):
+    RUNNING = TIMER_STATUS_RUNNING
+    PAUSED = TIMER_STATUS_PAUSED
+    FIRED = TIMER_STATUS_FIRED
+    SNOOZED = TIMER_STATUS_SNOOZED
+
+
+@dataclass(slots=True)
+class CareTimer:
+    id: str
+    child_id: str
+    label: str
+    duration_seconds: int
+    status: TimerStatus
+    end_time: datetime | None
+    target: tuple[str, ...]
+    escalation_window_seconds: int
+    escalation_target: tuple[str, ...]
+    paused_remaining_seconds: int = 0
+    paused_status: TimerStatus | None = None
+    escalation_end: datetime | None = None
+
+    def remaining_seconds(self, now: datetime) -> int:
+        if self.status is TimerStatus.PAUSED:
+            return self.paused_remaining_seconds
+        if self.status is TimerStatus.FIRED or self.end_time is None:
+            return 0
+        return max(0, math.ceil((self.end_time - now).total_seconds()))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "child_id": self.child_id,
+            "label": self.label,
+            "duration_seconds": self.duration_seconds,
+            "status": self.status.value,
+            "end_time": self.end_time.isoformat() if self.end_time else None,
+            "target": list(self.target),
+            "escalation_window_seconds": self.escalation_window_seconds,
+            "escalation_target": list(self.escalation_target),
+            "paused_remaining_seconds": self.paused_remaining_seconds,
+            "paused_status": (
+                self.paused_status.value if self.paused_status else None
+            ),
+            "escalation_end": (
+                self.escalation_end.isoformat() if self.escalation_end else None
+            ),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> CareTimer:
+        paused_status = data.get("paused_status")
+        return cls(
+            id=str(data["id"]),
+            child_id=str(data["child_id"]),
+            label=str(data["label"]),
+            duration_seconds=int(data["duration_seconds"]),
+            status=TimerStatus(data["status"]),
+            end_time=(
+                _parse_datetime(str(data["end_time"]))
+                if data.get("end_time")
+                else None
+            ),
+            target=tuple(str(target) for target in data.get("target", [])),
+            escalation_window_seconds=int(
+                data.get(
+                    "escalation_window_seconds",
+                    DEFAULT_ESCALATION_WINDOW,
+                )
+            ),
+            escalation_target=tuple(
+                str(target) for target in data.get("escalation_target", [])
+            ),
+            paused_remaining_seconds=int(
+                data.get("paused_remaining_seconds", 0)
+            ),
+            paused_status=(
+                TimerStatus(paused_status) if paused_status else None
+            ),
+            escalation_end=(
+                _parse_datetime(str(data["escalation_end"]))
+                if data.get("escalation_end")
+                else None
+            ),
+        )
+
+
 @dataclass(slots=True)
 class InfantCareData:
     language: str = DEFAULT_LANGUAGE
     children: list[ChildProfile] = field(default_factory=list)
     events: list[CareEvent] = field(default_factory=list)
+    timers: list[CareTimer] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "language": self.language,
             "children": [child.to_dict() for child in self.children],
             "events": [event.to_dict() for event in self.events],
+            "timers": [timer.to_dict() for timer in self.timers],
         }
 
     @classmethod
@@ -154,6 +254,10 @@ class InfantCareData:
                 CareEvent.from_dict(event)
                 for event in data.get("events", [])
             ],
+            timers=[
+                CareTimer.from_dict(timer)
+                for timer in data.get("timers", [])
+            ],
         )
 
 
@@ -164,9 +268,11 @@ class InfantCareStorage(Store):
         old_minor_version: int,
         old_data: dict[str, Any],
     ) -> dict[str, Any]:
-        if old_major_version == 1:
+        if old_major_version in (1, 2):
             migrated = dict(old_data)
-            migrated.setdefault("events", [])
+            if old_major_version == 1:
+                migrated.setdefault("events", [])
+            migrated.setdefault("timers", [])
             return migrated
         raise NotImplementedError
 
@@ -185,6 +291,10 @@ class InfantCareStore:
     def children(self) -> tuple[ChildProfile, ...]:
         return tuple(self._require_data().children)
 
+    @property
+    def timers(self) -> tuple[CareTimer, ...]:
+        return tuple(self._require_data().timers)
+
     async def async_load(
         self, initial: InfantCareData | None = None
     ) -> bool:
@@ -202,6 +312,10 @@ class InfantCareStore:
 
     async def async_save(self) -> None:
         await self._store.async_save(self._require_data().to_dict())
+        self.async_notify_listeners()
+
+    @callback
+    def async_notify_listeners(self) -> None:
         for listener in tuple(self._listeners):
             listener()
 
@@ -279,6 +393,52 @@ class InfantCareStore:
                 await self.async_save()
                 return event
         raise EventNotFoundError
+
+    async def async_add_timer(self, timer: CareTimer) -> None:
+        data = await self._async_get_data()
+        if not any(child.id == timer.child_id for child in data.children):
+            raise ChildNotFoundError
+        if any(existing.id == timer.id for existing in data.timers):
+            raise ValueError
+        data.timers.append(timer)
+        await self.async_save()
+
+    async def async_update_timer(self, timer: CareTimer) -> None:
+        data = await self._async_get_data()
+        if not any(child.id == timer.child_id for child in data.children):
+            raise ChildNotFoundError
+        for index, existing in enumerate(data.timers):
+            if existing.id == timer.id:
+                data.timers[index] = timer
+                await self.async_save()
+                return
+        raise TimerNotFoundError
+
+    async def async_delete_timer(self, timer_id: str) -> CareTimer:
+        data = await self._async_get_data()
+        for index, existing in enumerate(data.timers):
+            if existing.id == timer_id:
+                timer = data.timers.pop(index)
+                await self.async_save()
+                return timer
+        raise TimerNotFoundError
+
+    def get_timer(self, timer_id: str) -> CareTimer | None:
+        return next(
+            (
+                timer
+                for timer in self._require_data().timers
+                if timer.id == timer_id
+            ),
+            None,
+        )
+
+    def get_timers(self, child_id: str | None = None) -> tuple[CareTimer, ...]:
+        return tuple(
+            timer
+            for timer in self._require_data().timers
+            if child_id is None or timer.child_id == child_id
+        )
 
     def get_event(self, event_id: str) -> CareEvent | None:
         return next(

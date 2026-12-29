@@ -8,17 +8,18 @@ A fully local custom Home Assistant integration for logging and tracking infant 
 
 ## Current status
 
-This release implements **Phase 1: Component skeleton**, **Phase 2: Core logging**, and **Phase 3: Dashboard card**:
+This release implements **Phase 1: Component skeleton**, **Phase 2: Core logging**, **Phase 3: Dashboard card**, and **Phase 4: Timers**:
 
 - UI-based setup with a German language selector prepared for future languages.
 - Multiple Store-backed child profiles with add and edit options flows.
 - Logging, editing, and deletion for every care event type.
-- Versioned local persistence with migration from storage version 1.
+- Versioned local persistence with migration from storage versions 1 and 2.
 - Per-child sensors and the `infant_care_event_logged` event-bus event.
 - A local German dashboard card with quick logging, timeline editing, filters, and quick answers.
 - Authenticated config and event-history WebSocket APIs for the card.
+- Parallel integration-managed timers with pause/resume, snooze, cancellation, acknowledgement, repeated escalation, German notifications, timer entities, and the `infant_care_timer_fired` event-bus event.
 
-Timers, health alerts, voice intents, and NFC automation are implemented in later phases and are not available yet.
+Health alerts, voice intents, and NFC automation are implemented in later phases and are not available yet. Timers are controlled through their services and entities; the Phase 3 dashboard card does not yet include timer controls.
 
 ## Installation
 
@@ -106,6 +107,52 @@ Requires `event_id` and permanently deletes that entry.
 
 Timestamps are stored as UTC ISO values. Measurements are stored in canonical metric units, separately from future display conversion. An open sleep event has no `end` and represents ongoing sleep. Ended sleep events include a calculated `duration_minutes` value in their stored and event-bus representation.
 
+## Timer services
+
+All timer durations are positive whole numbers of **seconds**. Multiple timers can run in parallel for the same child or different children. Notification targets are notify services: use either a bare name such as `mobile_app_pixel` or a full service ID such as `notify.mobile_app_pixel`.
+
+### `infant_care.start_timer`
+
+Required data:
+
+- `child_id`: ID of an existing child profile.
+- `label`: non-empty timer label used in entity names and German notifications.
+- `duration`: countdown duration in seconds.
+- `target`: non-empty list of notify services for the initial alert.
+
+Optional data:
+
+- `escalation_window`: seconds between repeated alerts; defaults to `300`.
+- `escalation_target`: additional notify services for escalations; defaults to an empty list.
+
+The service supports response data and returns `{"timer_id": "<id>"}`. For example:
+
+```yaml
+action: infant_care.start_timer
+response_variable: feeding_timer
+data:
+  child_id: "CHILD_ID"
+  label: "Fütterung"
+  duration: 300
+  target:
+    - mobile_app_pixel
+  escalation_window: 300
+  escalation_target:
+    - desktop
+```
+
+Within the same script or automation run, `feeding_timer.timer_id` contains the new timer's ID for use by the other timer services.
+
+### Other timer services
+
+- `infant_care.snooze_timer`: requires `timer_id`; optional `duration` defaults to `60` seconds. Snoozing sets a new end time and stops any pending escalation, including for a fired timer.
+- `infant_care.cancel_timer`: requires `timer_id` and permanently removes a timer in any state.
+- `infant_care.pause_timer`: requires `timer_id` and pauses a running or snoozed timer while preserving its remaining seconds and previous status.
+- `infant_care.resume_timer`: requires `timer_id` and resumes a paused timer with its preserved remaining time and previous running/snoozed status.
+- `infant_care.acknowledge_timer`: requires `timer_id`, is valid only for a fired timer, and removes it to stop escalation.
+
+At the initial end time, the timer fires and notifies `target`. If it is not acknowledged, cancelled, or snoozed, the alert repeats after every `escalation_window`; escalation notifications go to the combined `target` and `escalation_target` lists. Fired timers remain stored until acknowledged or cancelled.
+
 ## Sensors
 
 Each child profile receives its own device and these sensors:
@@ -113,13 +160,17 @@ Each child profile receives its own device and these sensors:
 - Last diaper change, last feeding (breast, bottle, or solids), and last medication as timestamp sensors with event attributes.
 - Last temperature in °C, last weight in kg, and last height in cm as measurement sensors suitable for Recorder graphs.
 - Current sleep state as a translated enum sensor: awake or sleeping, refreshed as time passes.
-- Active timer count. This is currently zero because timer management arrives in Phase 4.
+- Active timer count, including running, paused, snoozed, and fired timers. Fired timers count until acknowledged or cancelled.
 
-Sensors update immediately after logging, editing, or deleting an event. Event queries support child, type, and inclusive time-range filters for the dashboard.
+Every stored timer also receives three entities on its child's device: remaining seconds, end time, and translated status (`running`, `paused`, `fired`, or `snoozed`). A paused timer has no end time and reports its preserved remaining seconds. Timer entities are added and removed dynamically with the timer. Entity states refresh each second without writing storage each second.
+
+Care sensors update immediately after logging, editing, or deleting an event. Event queries support child, type, and inclusive time-range filters for the dashboard.
 
 ## Event bus
 
 `infant_care_event_logged` fires after a successful `log_event` call. Its payload contains `id`, `child_id`, `type`, `timestamp`, `caregiver`, `fields`, `comment`, and calculated `duration_minutes` for ended sleep events.
+
+`infant_care_timer_fired` fires at the initial timer expiry and after every escalation. Its payload contains the stored timer fields, including `id`, `child_id`, `label`, `status`, `end_time`, targets, and escalation settings, plus `escalation`: `false` for the initial alert and `true` for repeats.
 
 ## Card WebSocket API
 
@@ -132,9 +183,11 @@ The commands read the same local store as the services and sensors. They do not 
 
 ## Storage
 
-Data is stored locally through Home Assistant's Store API in `.storage/infant_care`. Storage version 2 contains the integration language, child profiles, and care events. Loading version 1 data automatically preserves existing profiles and adds an empty event collection. Event queries and dashboard requests are isolated by `child_id`.
+Data is stored locally through Home Assistant's Store API in `.storage/infant_care`. Storage version 3 contains the integration language, child profiles, care events, and timers. Loading version 1 or 2 data preserves existing profiles and events and adds the collections introduced by later versions. Event queries, dashboard requests, and timers are isolated by `child_id`.
 
-Disabling, reloading, and updating the integration preserve all data. Deleting the **Infant Care** config entry under **Settings > Devices & services** permanently deletes the stored profiles and logs.
+Running and snoozed timers recover from their persisted end times after a restart. Paused timers preserve their remaining seconds and previous status; fired timers preserve their escalation deadline. Overdue timers fire or escalate on the first scheduler tick after startup. Storage is written on state transitions, not on every countdown tick.
+
+Disabling, reloading, and updating the integration preserve all data. Deleting the **Infant Care** config entry under **Settings > Devices & services** permanently deletes the stored profiles, logs, and timers.
 
 To uninstall and erase all data, delete the config entry **before** removing the repository from Marketplace/HACS. Removing only the Marketplace files does not run the integration's cleanup and leaves `.storage/infant_care` and the registered Lovelace resource untouched.
 
@@ -148,7 +201,7 @@ python -m pytest tests/
 node --test custom_components/infant_care/www/infant-care-card/tests/*.test.js
 ```
 
-The Python suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. The card tests use Node's built-in test runner and require no npm packages. Both suites run in GitHub Actions.
+The Python suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. Timer tests advance explicit timestamps to cover parallel timers, persistence and restart recovery, pause/resume, snooze, cancellation, firing, repeated escalation, and acknowledgement deterministically. The card tests use Node's built-in test runner and require no npm packages. Both suites run in GitHub Actions.
 
 To regenerate the local coverage badge after changing code or tests:
 
