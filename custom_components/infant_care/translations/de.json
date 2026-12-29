@@ -62,6 +62,97 @@
       "unknown_child": "Das ausgewählte Kindesprofil wurde nicht gefunden."
     }
   },
+  "services": {
+    "log_event": {
+      "name": "Pflegeeintrag hinzufügen",
+      "description": "Protokolliert einen neuen Pflegeeintrag für ein Kindesprofil.",
+      "fields": {
+        "child_id": {
+          "name": "Kindesprofil-ID",
+          "description": "ID des Kindesprofils, für das der Eintrag gilt."
+        },
+        "type": {
+          "name": "Ereignisart",
+          "description": "Art des Pflegeeintrags."
+        },
+        "fields": {
+          "name": "Felder",
+          "description": "Ereignisspezifische Werte als JSON-Objekt."
+        },
+        "caregiver": {
+          "name": "Betreuende Person",
+          "description": "Name oder HA-Benutzer; standardmäßig der angemeldete Benutzer."
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Optionaler Kommentar zum Eintrag."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Zeitpunkt des Eintrags; standardmäßig jetzt."
+        }
+      }
+    },
+    "update_event": {
+      "name": "Pflegeeintrag bearbeiten",
+      "description": "Ändert einen vorhandenen Pflegeeintrag. Nicht übermittelte Werte bleiben unverändert.",
+      "fields": {
+        "event_id": {
+          "name": "Eintrags-ID",
+          "description": "ID des zu bearbeitenden Pflegeeintrags."
+        },
+        "child_id": {
+          "name": "Kindesprofil-ID",
+          "description": "Neue ID des Kindesprofils oder unverändert lassen."
+        },
+        "type": {
+          "name": "Ereignisart",
+          "description": "Neue Ereignisart oder unverändert lassen."
+        },
+        "fields": {
+          "name": "Felder",
+          "description": "Vollständiges neues Feldobjekt oder unverändert lassen."
+        },
+        "caregiver": {
+          "name": "Betreuende Person",
+          "description": "Name oder HA-Benutzer der betreuenden Person."
+        },
+        "comment": {
+          "name": "Kommentar",
+          "description": "Neuer Kommentar; null entfernt den vorhandenen Kommentar."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Neuer Zeitpunkt oder unverändert lassen."
+        }
+      }
+    },
+    "delete_event": {
+      "name": "Pflegeeintrag löschen",
+      "description": "Löscht einen Pflegeeintrag dauerhaft.",
+      "fields": {
+        "event_id": {
+          "name": "Eintrags-ID",
+          "description": "ID des zu löschenden Pflegeeintrags."
+        }
+      }
+    }
+  },
+  "selector": {
+    "infant_care_event_types": {
+      "options": {
+        "diaper": "Windel",
+        "temperature": "Temperatur",
+        "weight": "Gewicht",
+        "height": "Größe",
+        "medication": "Medikament",
+        "breastfeeding": "Stillen",
+        "bottle": "Flasche",
+        "solids": "Beikost",
+        "sleep": "Schlaf"
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "last_diaper": {
