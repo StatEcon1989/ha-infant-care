@@ -61,5 +61,54 @@
       "no_children": "Es sind noch keine Kindesprofile vorhanden.",
       "unknown_child": "Das ausgewählte Kindesprofil wurde nicht gefunden."
     }
+  },
+  "entity": {
+    "sensor": {
+      "last_diaper": {
+        "name": "Letzter Windelwechsel"
+      },
+      "last_feeding": {
+        "name": "Letzte Fütterung"
+      },
+      "last_medication": {
+        "name": "Letzte Medikamentengabe"
+      },
+      "last_temperature": {
+        "name": "Letzte Temperaturmessung"
+      },
+      "current_sleep_state": {
+        "name": "Aktueller Schlafstatus",
+        "state": {
+          "awake": "Wach",
+          "sleeping": "Schläft"
+        }
+      },
+      "active_timer_count": {
+        "name": "Aktive Timer"
+      },
+      "last_weight": {
+        "name": "Letztes Gewicht"
+      },
+      "last_height": {
+        "name": "Letzte Körpergröße"
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Infant Care ist noch nicht bereit."
+    },
+    "unknown_child": {
+      "message": "Das Kindesprofil wurde nicht gefunden."
+    },
+    "invalid_event_fields": {
+      "message": "Die Felder für diesen Eintrag sind ungültig."
+    },
+    "invalid_sleep_range": {
+      "message": "Das Schlafende muss nach dem Schlafbeginn liegen."
+    },
+    "event_not_found": {
+      "message": "Der Pflegeeintrag wurde nicht gefunden."
+    }
   }
 }

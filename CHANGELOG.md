@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.2
+
+- Added logging, editing, and deletion services for all care event types.
+- Added versioned event storage with migration from storage version 1.
+- Added per-child care sensors and the `infant_care_event_logged` event-bus event.
+- Added German sensor names, sleep states, and service error messages.
+
 ## 0.0.1
 
 - Added the Infant Care integration manifest and UI setup flow.

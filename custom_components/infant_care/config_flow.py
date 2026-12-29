@@ -117,11 +117,12 @@ class InfantCareConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,
     ) -> InfantCareOptionsFlow:
-        return InfantCareOptionsFlow()
+        return InfantCareOptionsFlow(config_entry)
 
 
 class InfantCareOptionsFlow(config_entries.OptionsFlow):
-    def __init__(self) -> None:
+    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
+        self._config_entry = config_entry
         self._child_id: str | None = None
 
     async def async_step_init(
@@ -151,7 +152,7 @@ class InfantCareOptionsFlow(config_entries.OptionsFlow):
         await store.async_load()
         child = _child_from_input(uuid4().hex, user_input)
         await store.async_add_child(child)
-        return self._options_result(store.language)
+        return await self._options_result(store.language)
 
     async def async_step_edit_child(
         self, user_input: dict[str, Any] | None = None
@@ -201,7 +202,7 @@ class InfantCareOptionsFlow(config_entries.OptionsFlow):
         await store.async_update_child(
             _child_from_input(child.id, user_input)
         )
-        return self._options_result(store.language)
+        return await self._options_result(store.language)
 
     async def async_step_language(
         self, user_input: dict[str, Any] | None = None
@@ -216,9 +217,13 @@ class InfantCareOptionsFlow(config_entries.OptionsFlow):
 
         language = str(user_input[CONF_LANGUAGE])
         await store.async_set_language(language)
-        return self._options_result(language)
+        return await self._options_result(language)
 
-    def _options_result(self, language: str) -> FlowResult:
+    async def _options_result(self, language: str) -> FlowResult:
+        if self._config_entry.options.get(CONF_LANGUAGE) == language:
+            await self.hass.config_entries.async_reload(
+                self._config_entry.entry_id
+            )
         return self.async_create_entry(
             title="",
             data={CONF_LANGUAGE: language},
