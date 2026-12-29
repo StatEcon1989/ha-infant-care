@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.0.5
+
+- Fixed a card request race that could show one child's events under another child after switching profiles.
+- Deleting the Infant Care config entry now permanently removes stored child profiles and logs; disabling, reloading, and updating preserve them.
+
 ## 0.0.4
 
 - Registered the packaged dashboard card automatically after integration setup, removing the manual dashboard-resource import.

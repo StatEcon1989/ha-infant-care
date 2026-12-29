@@ -205,6 +205,11 @@ class InfantCareStore:
         for listener in tuple(self._listeners):
             listener()
 
+    async def async_remove(self) -> None:
+        await self._store.async_remove()
+        self._data = None
+        self._listeners.clear()
+
     @callback
     def async_add_listener(
         self, listener: Callable[[], None]

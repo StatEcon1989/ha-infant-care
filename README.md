@@ -132,7 +132,11 @@ The commands read the same local store as the services and sensors. They do not 
 
 ## Storage
 
-Data is stored locally through Home Assistant's Store API in `.storage/infant_care`. Storage version 2 contains the integration language, child profiles, and care events. Loading version 1 data automatically preserves existing profiles and adds an empty event collection.
+Data is stored locally through Home Assistant's Store API in `.storage/infant_care`. Storage version 2 contains the integration language, child profiles, and care events. Loading version 1 data automatically preserves existing profiles and adds an empty event collection. Event queries and dashboard requests are isolated by `child_id`.
+
+Disabling, reloading, and updating the integration preserve all data. Deleting the **Infant Care** config entry under **Settings > Devices & services** permanently deletes the stored profiles and logs.
+
+To uninstall and erase all data, delete the config entry **before** removing the repository from Marketplace/HACS. Removing only the Marketplace files does not run the integration's cleanup and leaves `.storage/infant_care` untouched.
 
 ## Tests
 

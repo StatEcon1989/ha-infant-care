@@ -74,3 +74,70 @@ test("event form opens as a modal and closing it clears the form", () => {
   assert.equal(card._form, null);
   assert.doesNotMatch(card.innerHTML, /<dialog class="event-dialog"/);
 });
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((resolvePromise) => {
+    resolve = resolvePromise;
+  });
+  return { promise, resolve };
+}
+
+function careEvent(id, childId) {
+  return {
+    id,
+    child_id: childId,
+    type: "diaper",
+    timestamp: "2025-01-02T10:00:00Z",
+    caregiver: "Alex",
+    comment: null,
+    fields: { state: childId === "child-1" ? "wet" : "dirty" },
+    duration_minutes: null,
+  };
+}
+
+async function flushMicrotasks() {
+  for (let index = 0; index < 8; index += 1) {
+    await Promise.resolve();
+  }
+}
+
+test("a stale request cannot show another child's events", async () => {
+  const card = createCard();
+  const children = [
+    { id: "child-1", name: "Ada" },
+    { id: "child-2", name: "Ben" },
+  ];
+  card._children = children;
+  const firstEvents = deferred();
+  const secondEvents = deferred();
+  const requestedChildIds = [];
+  card._hass = {
+    callWS: (request) => {
+      if (request.type === "infant_care/config/get") {
+        return Promise.resolve({ language: "de", children });
+      }
+      if (request.type === "infant_care/events/list") {
+        requestedChildIds.push(request.child_id);
+        return request.child_id === "child-1"
+          ? firstEvents.promise
+          : secondEvents.promise;
+      }
+      throw new Error("unexpected request");
+    },
+  };
+
+  const firstLoad = card._loadData();
+  await flushMicrotasks();
+  card._selectedChildId = "child-2";
+  const secondLoad = card._loadData();
+  await flushMicrotasks();
+
+  secondEvents.resolve([careEvent("second-event", "child-2")]);
+  firstEvents.resolve([careEvent("first-event", "child-1")]);
+  await Promise.all([firstLoad, secondLoad]);
+
+  assert.deepEqual(requestedChildIds, ["child-1", "child-2"]);
+  assert.deepEqual(card._events.map((event) => event.id), ["second-event"]);
+  assert.equal(card._events[0].child_id, "child-2");
+});
