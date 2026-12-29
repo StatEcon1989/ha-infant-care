@@ -130,7 +130,7 @@ Disabling, reloading, and updating preserve stored data. Explicitly deleting the
 
 - Unit tests for storage, timers, and alert logic, README with install and usage docs, HACS-compatible repository structure, versioned releases.
 - **Integration branding:** add and validate `custom_components/infant_care/brand/icon.png` and `icon@2x.png`, with dark or logo variants where required, so the integration icon is visible in both HACS and Home Assistant. Local integration brand images require Home Assistant 2026.3 or newer; either raise and document the minimum Home Assistant version accordingly or provide a fallback through `home-assistant/brands` for older supported versions. Verify the icon in the HACS listing and under **Settings > Devices & services**, not only by checking that the files exist.
-- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.5` for manifest version `0.0.5`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
+- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.6` for manifest version `0.0.6`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
 
 ## 8. Repository Structure for the Coding Agent
 
