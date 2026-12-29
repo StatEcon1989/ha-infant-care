@@ -43,6 +43,7 @@ def test_hacs_metadata_matches_integration_manifest() -> None:
     assert set(manifest["dependencies"]) == {
         "frontend",
         "http",
+        "lovelace",
         "websocket_api",
     }
     for key in (

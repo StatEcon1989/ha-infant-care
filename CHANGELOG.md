@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.0.7
+
+- Fixed automatic card loading by managing a storage-backed Lovelace resource, adopting existing manual card URLs without duplication and retaining the frontend-module fallback for YAML resource mode.
+
 ## 0.0.6
 
 - Fixed integration setup by using Home Assistant's module-level loader API when registering the dashboard card.

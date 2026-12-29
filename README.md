@@ -32,10 +32,10 @@ Home Assistant 2024.7 or newer is required for the packaged card's static-path A
 
 ### Dashboard card
 
-1. Open **Settings > Devices & services > Add integration** and select **Infant Care**. Once the config entry is loaded, the integration registers the packaged card automatically as a frontend JavaScript module; no manual entry under **Settings > Dashboards > Resources** is needed.
+1. Open **Settings > Devices & services > Add integration** and select **Infant Care**. Once the config entry is loaded, the integration automatically creates or updates a storage-backed Lovelace resource for the packaged card. Dashboards using YAML resource mode use the frontend-module fallback instead. No manual entry under **Settings > Dashboards > Resources** is needed.
 2. Add a card of type `custom:infant-care-card` to a dashboard. The optional `child_id` setting selects the initial child.
 
-After an update, restart Home Assistant and hard-refresh the browser so the new module is loaded. If you previously added `/infant_care/card/infant-care-card.js` manually as a dashboard resource, remove that duplicate resource.
+After an update, restart Home Assistant and hard-refresh the browser so the new module is loaded. If you previously added `/infant_care/card/infant-care-card.js` manually as a dashboard resource, the integration adopts and updates that entry instead of creating a duplicate. Remove any additional duplicate entries manually.
 
 The integration serves the packaged card locally from `custom_components/infant_care/www/infant-care-card/`; no separate `www` copy, external resource, or manual resource import is needed. Release automation and catalog branding remain planned for Phase 7.
 
@@ -136,7 +136,7 @@ Data is stored locally through Home Assistant's Store API in `.storage/infant_ca
 
 Disabling, reloading, and updating the integration preserve all data. Deleting the **Infant Care** config entry under **Settings > Devices & services** permanently deletes the stored profiles and logs.
 
-To uninstall and erase all data, delete the config entry **before** removing the repository from Marketplace/HACS. Removing only the Marketplace files does not run the integration's cleanup and leaves `.storage/infant_care` untouched.
+To uninstall and erase all data, delete the config entry **before** removing the repository from Marketplace/HACS. Removing only the Marketplace files does not run the integration's cleanup and leaves `.storage/infant_care` and the registered Lovelace resource untouched.
 
 ## Tests
 

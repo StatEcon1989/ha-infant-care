@@ -478,9 +478,57 @@ class FakeHttp:
         self.static_paths.extend(configs)
 
 
+class FakeResourceCollection:
+    def __init__(self, items: list[dict[str, Any]] | None = None) -> None:
+        self.items = deepcopy(items or [])
+        self.load_calls = 0
+        self.create_calls: list[dict[str, Any]] = []
+        self.update_calls: list[tuple[str, dict[str, Any]]] = []
+        self.delete_calls: list[str] = []
+        self._next_id = 1
+
+    async def async_get_info(self) -> dict[str, int]:
+        self.load_calls += 1
+        return {"resources": len(self.items)}
+
+    def async_items(self) -> list[dict[str, Any]]:
+        return self.items
+
+    async def async_create_item(self, data: dict[str, Any]) -> dict[str, Any]:
+        self.create_calls.append(deepcopy(data))
+        item = {
+            "id": f"resource-{self._next_id}",
+            "url": data["url"],
+            "type": data["res_type"],
+        }
+        self._next_id += 1
+        self.items.append(item)
+        return deepcopy(item)
+
+    async def async_update_item(
+        self, item_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any]:
+        self.update_calls.append((item_id, deepcopy(updates)))
+        item = next(item for item in self.items if item["id"] == item_id)
+        if "url" in updates:
+            item["url"] = updates["url"]
+        if "res_type" in updates:
+            item["type"] = updates["res_type"]
+        return deepcopy(item)
+
+    async def async_delete_item(self, item_id: str) -> None:
+        self.delete_calls.append(item_id)
+        self.items[:] = [
+            item for item in self.items if item["id"] != item_id
+        ]
+
+
 class FakeHass:
     def __init__(self) -> None:
-        self.data: dict[str, Any] = {"frontend_extra_module_url": set()}
+        self.data: dict[str, Any] = {
+            "frontend_extra_module_url": set(),
+            "lovelace": SimpleNamespace(resources=FakeResourceCollection()),
+        }
         self.storage_data: dict[tuple[str, int], dict[str, Any]] = {}
         self.services = FakeServiceRegistry(self)
         self.config_entries = FakeConfigEntries()

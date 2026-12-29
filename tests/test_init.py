@@ -1,12 +1,14 @@
 from datetime import date, datetime, timezone
+from types import SimpleNamespace
 
 from custom_components.infant_care import (
+    CARD_REGISTRATION_KEY,
+    CARD_URL,
     async_remove_entry,
     async_setup_entry,
     async_unload_entry,
 )
 from custom_components.infant_care.const import (
-    CARD_URL_PATH,
     DOMAIN,
     EVENT_TYPE_DIAPER,
     STORAGE_KEY,
@@ -43,9 +45,17 @@ async def test_setup_registers_services_and_unload_removes_them(
     assert hass.config_entries.forwarded == [
         (config_entry.entry_id, ("sensor",))
     ]
-    assert hass.data["frontend_extra_module_url"] == {
-        f"{CARD_URL_PATH}/infant-care-card.js?v=1.2.3"
-    }
+    resources = hass.data["lovelace"].resources
+    assert resources.load_calls == 1
+    assert resources.items == [
+        {
+            "id": "resource-1",
+            "url": f"{CARD_URL}?v=1.2.3",
+            "type": "module",
+        }
+    ]
+    assert hass.data[CARD_REGISTRATION_KEY].resource_id == "resource-1"
+    assert not hass.data["frontend_extra_module_url"]
 
     for listener in config_entry.update_listeners:
         await listener(hass, config_entry)
@@ -58,6 +68,8 @@ async def test_setup_registers_services_and_unload_removes_them(
     ]
     assert DOMAIN not in hass.data
     assert not hass.data["frontend_extra_module_url"]
+    assert resources.items == []
+    assert CARD_REGISTRATION_KEY not in hass.data
 
 
 async def test_unload_preserves_data_and_remove_entry_deletes_it(
@@ -93,3 +105,72 @@ async def test_unload_preserves_data_and_remove_entry_deletes_it(
     assert not any(
         key == STORAGE_KEY for key, _version in hass.storage_data
     )
+
+
+async def test_existing_card_resource_is_adopted_and_updated(
+    hass, config_entry
+) -> None:
+    resources = hass.data["lovelace"].resources
+    resources.items.append(
+        {"id": "manual", "url": CARD_URL, "type": "module"}
+    )
+
+    await async_setup_entry(hass, config_entry)
+
+    assert len(resources.items) == 1
+    assert resources.items[0] == {
+        "id": "manual",
+        "url": f"{CARD_URL}?v=1.2.3",
+        "type": "module",
+    }
+    assert resources.create_calls == []
+    assert resources.update_calls == [
+        (
+            "manual",
+            {"url": f"{CARD_URL}?v=1.2.3", "res_type": "module"},
+        )
+    ]
+    assert hass.data[CARD_REGISTRATION_KEY].resource_id == "manual"
+
+    await async_unload_entry(hass, config_entry)
+
+    assert resources.delete_calls == ["manual"]
+    assert resources.items == []
+
+
+async def test_yaml_resources_use_frontend_fallback(hass, config_entry) -> None:
+    hass.data["lovelace"] = {"resources": SimpleNamespace()}
+
+    await async_setup_entry(hass, config_entry)
+
+    url = f"{CARD_URL}?v=1.2.3"
+    assert hass.data["frontend_extra_module_url"] == {url}
+    registration = hass.data[CARD_REGISTRATION_KEY]
+    assert registration.resource_id is None
+    assert registration.extra_url == url
+
+    await async_unload_entry(hass, config_entry)
+
+    assert not hass.data["frontend_extra_module_url"]
+    assert CARD_REGISTRATION_KEY not in hass.data
+
+
+async def test_dict_lovelace_data_uses_storage_collection(
+    hass, config_entry
+) -> None:
+    resources = hass.data["lovelace"].resources
+    hass.data["lovelace"] = {"resources": resources}
+
+    await async_setup_entry(hass, config_entry)
+
+    assert resources.items == [
+        {
+            "id": "resource-1",
+            "url": f"{CARD_URL}?v=1.2.3",
+            "type": "module",
+        }
+    ]
+
+    await async_unload_entry(hass, config_entry)
+
+    assert resources.items == []
