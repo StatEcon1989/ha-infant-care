@@ -44,6 +44,7 @@ def _install_homeassistant_stubs() -> None:
     homeassistant = _module("homeassistant")
     components = _module("homeassistant.components")
     sensor = _module("homeassistant.components.sensor")
+    websocket_api = _module("homeassistant.components.websocket_api")
     config_entries = _module("homeassistant.config_entries")
     const = _module("homeassistant.const")
     core = _module("homeassistant.core")
@@ -228,6 +229,26 @@ def _install_homeassistant_stubs() -> None:
     def get_default_time_zone() -> timezone:
         return timezone.utc
 
+    def websocket_command(schema: dict[Any, Any]) -> Any:
+        def decorator(handler: Any) -> Any:
+            handler._ws_schema = vol.Schema(
+                {vol.Required("id"): int, **schema}
+            )
+            handler._ws_command = next(
+                value
+                for key, value in schema.items()
+                if key.schema == "type"
+            )
+            return handler
+
+        return decorator
+
+    def async_register_command(hass: FakeHass, handler: Any) -> None:
+        hass.websocket_commands[handler._ws_command] = (
+            handler,
+            handler._ws_schema,
+        )
+
     config_entries.ConfigFlow = ConfigFlow
     config_entries.OptionsFlow = OptionsFlow
     config_entries.ConfigEntry = ConfigEntry
@@ -251,12 +272,15 @@ def _install_homeassistant_stubs() -> None:
     sensor.SensorEntity = SensorEntity
     sensor.SensorDeviceClass = SensorDeviceClass
     sensor.SensorStateClass = SensorStateClass
+    websocket_api.websocket_command = websocket_command
+    websocket_api.async_register_command = async_register_command
     dt.utcnow = utcnow
     dt.as_utc = as_utc
     dt.get_default_time_zone = get_default_time_zone
     homeassistant.config_entries = config_entries
     homeassistant.components = components
     components.sensor = sensor
+    components.websocket_api = websocket_api
     helpers.config_validation = config_validation
     helpers.device_registry = device_registry
     helpers.entity = entity
@@ -386,6 +410,7 @@ class FakeHass:
         self.config_entries = FakeConfigEntries()
         self.bus = FakeBus()
         self.auth = FakeAuth()
+        self.websocket_commands: dict[str, Any] = {}
 
 
 _install_homeassistant_stubs()

@@ -8,22 +8,26 @@ A fully local custom Home Assistant integration for logging and tracking infant 
 
 ## Current status
 
-This release implements **Phase 1: Component skeleton** and **Phase 2: Core logging**:
+This release implements **Phase 1: Component skeleton**, **Phase 2: Core logging**, and **Phase 3: Dashboard card**:
 
 - UI-based setup with a German language selector prepared for future languages.
 - Multiple Store-backed child profiles with add and edit options flows.
 - Logging, editing, and deletion for every care event type.
 - Versioned local persistence with migration from storage version 1.
 - Per-child sensors and the `infant_care_event_logged` event-bus event.
-- German config, entity, and service-error translations.
+- A local German dashboard card with quick logging, timeline editing, filters, and quick answers.
+- Authenticated config and event-history WebSocket APIs for the card.
 
-Dashboard cards, timers, health alerts, voice intents, and NFC automation are implemented in later phases and are not available yet.
+Timers, health alerts, voice intents, and NFC automation are implemented in later phases and are not available yet.
 
 ## Installation
 
 1. Copy `custom_components/infant_care/` into the `custom_components/` directory of your Home Assistant configuration.
-2. Restart Home Assistant.
-3. Open **Settings > Devices & services > Add integration** and select **Infant Care**.
+2. Copy `www/infant-care-card/` into the `www/infant-care-card/` directory of your Home Assistant configuration.
+3. Restart Home Assistant.
+4. Open **Settings > Devices & services > Add integration** and select **Infant Care**.
+5. Under **Settings > Dashboards > Resources**, add `/local/infant-care-card/infant-care-card.js` as a JavaScript module.
+6. Add a card of type `custom:infant-care-card` to a dashboard. The optional `child_id` setting selects the initial child.
 
 HACS distribution metadata and release packaging are planned for Phase 7.
 
@@ -38,6 +42,19 @@ After setup, open the integration's **Configure** dialog:
 - **Change language** updates the integration language.
 
 The default fever threshold is 38.0 °C and the default dehydration window is 6 hours. These are user-configured reminder settings, not medical recommendations. This release uses metric units only: °C, kg, cm, and ml.
+
+## Dashboard card
+
+The vanilla-JavaScript card uses only local modules and authenticated Home Assistant WebSocket/service calls. It provides:
+
+- Large, labeled icon buttons for every event type.
+- One-tap diaper logging and one-tap breastfeeding/bottle logging with the selected child's last-used values. The first breastfeeding or bottle entry opens a form so no feeding amount or duration is assumed; later entries reuse those values.
+- Numeric steppers, medication presets from previous entries, and an optional comment field collapsed by default.
+- A child selector only when multiple profiles exist. The caregiver defaults to the logged-in HA user and quick-log timestamps default to now.
+- A newest-first timeline with labeled edit and delete actions.
+- Child, event-type, and inclusive time-range filters, plus one-tap quick answers for the last diaper, feeding, medication, or temperature.
+
+All card labels and messages live in `www/infant-care-card/translations/de.js`. User content is HTML-escaped before rendering.
 
 ## Care event services
 
@@ -88,11 +105,20 @@ Each child profile receives its own device and these sensors:
 - Current sleep state as a translated enum sensor: awake or sleeping, refreshed as time passes.
 - Active timer count. This is currently zero because timer management arrives in Phase 4.
 
-Sensors update immediately after logging, editing, or deleting an event. Event queries support child, type, and inclusive time-range filters for the Phase 3 dashboard.
+Sensors update immediately after logging, editing, or deleting an event. Event queries support child, type, and inclusive time-range filters for the dashboard.
 
 ## Event bus
 
 `infant_care_event_logged` fires after a successful `log_event` call. Its payload contains `id`, `child_id`, `type`, `timestamp`, `caregiver`, `fields`, `comment`, and calculated `duration_minutes` for ended sleep events.
+
+## Card WebSocket API
+
+Authenticated dashboard clients can use these commands:
+
+- `infant_care/config/get` returns the integration `language` and all `children` profiles.
+- `infant_care/events/list` returns chronologically sorted event dictionaries. Optional filters are `child_id`, `event_type`, `start`, and `end`; time-range bounds are inclusive.
+
+The commands read the same local store as the services and sensors. They do not expose a new cloud endpoint or database.
 
 ## Storage
 
@@ -105,9 +131,10 @@ Install the test dependencies and run the full suite:
 ```bash
 python -m pip install -r requirements_test.txt
 python -m pytest tests/
+node --test www/infant-care-card/tests/*.test.js
 ```
 
-The suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. The same suite runs in GitHub Actions.
+The Python suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. The card tests use Node's built-in test runner and require no npm packages. Both suites run in GitHub Actions.
 
 To regenerate the local coverage badge after changing code or tests:
 
@@ -118,7 +145,7 @@ python -m pytest tests/ \
 python scripts/coverage_badge.py --coverage-json coverage.json
 ```
 
-CI runs the same coverage measurement and checks that the committed badge is current.
+CI runs the same coverage measurement and checks that the committed badge is current. The badge measures the Python integration code; the vanilla-JavaScript card is tested separately with Node.
 
 ## Changelog
 
