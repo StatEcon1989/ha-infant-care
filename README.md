@@ -1,6 +1,7 @@
 # Infant Care for Home Assistant
 
 [![Tests](https://github.com/StatEcon1989/ha-infant-care/actions/workflows/tests.yml/badge.svg)](https://github.com/StatEcon1989/ha-infant-care/actions/workflows/tests.yml)
+[![Coverage](docs/badges/coverage.svg)](https://github.com/StatEcon1989/ha-infant-care/actions/workflows/tests.yml)
 [![GitHub release](https://img.shields.io/github/v/release/StatEcon1989/ha-infant-care?sort=semver)](https://github.com/StatEcon1989/ha-infant-care/releases)
 
 A fully local custom Home Assistant integration for logging and tracking infant care data. The integration is intended for Home Assistant in Docker on a Raspberry Pi and does not require Supervisor, add-ons, cloud services, or an external database.
@@ -107,6 +108,17 @@ python -m pytest tests/
 ```
 
 The suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. The same suite runs in GitHub Actions.
+
+To regenerate the local coverage badge after changing code or tests:
+
+```bash
+python -m pytest tests/ \
+  --cov=custom_components/infant_care \
+  --cov-report=json:coverage.json
+python scripts/coverage_badge.py --coverage-json coverage.json
+```
+
+CI runs the same coverage measurement and checks that the committed badge is current.
 
 ## Changelog
 

@@ -6,6 +6,7 @@
 - Added versioned event storage with migration from storage version 1.
 - Added per-child care sensors and the `infant_care_event_logged` event-bus event.
 - Added German sensor names, sleep states, and service error messages.
+- Added a locally generated test-coverage badge and CI freshness check.
 
 ## 0.0.1
 
