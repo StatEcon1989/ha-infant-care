@@ -164,6 +164,11 @@ def _install_homeassistant_stubs() -> None:
                     del self.hass.storage_data[key]
             self.hass.storage_data[(self.key, self.version)] = deepcopy(data)
 
+        async def async_remove(self) -> None:
+            for key in list(self.hass.storage_data):
+                if key[0] == self.key:
+                    del self.hass.storage_data[key]
+
         async def _async_migrate_func(
             self,
             old_major_version: int,

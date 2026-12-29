@@ -34,6 +34,7 @@ class InfantCareCard extends HTMLElement {
     this._selectedChildId = null;
     this._tr = de;
     this._busy = false;
+    this._loadGeneration = 0;
     this._error = "";
     this._success = "";
   }
@@ -78,17 +79,22 @@ class InfantCareCard extends HTMLElement {
   }
 
   async _loadData() {
-    if (this._busy) {
-      return;
-    }
+    const generation = ++this._loadGeneration;
     this._busy = true;
     try {
       const config = await this._hass.callWS({ type: "infant_care/config/get" });
+      if (generation !== this._loadGeneration) {
+        return;
+      }
       const loadTranslation = translationLoaders[config.language];
       if (!loadTranslation) {
         throw new Error("unsupported_language");
       }
-      this._tr = await loadTranslation();
+      const translation = await loadTranslation();
+      if (generation !== this._loadGeneration) {
+        return;
+      }
+      this._tr = translation;
       this._children = config.children;
       const selectedExists = this._children.some(
         (child) => child.id === this._selectedChildId,
@@ -101,21 +107,35 @@ class InfantCareCard extends HTMLElement {
           ? this._config.child_id
           : this._children[0]?.id ?? null;
       }
-      this._events = this._selectedChildId
+      const childId = this._selectedChildId;
+      const events = childId
         ? await this._hass.callWS({
             type: "infant_care/events/list",
-            child_id: this._selectedChildId,
+            child_id: childId,
           })
         : [];
+      if (
+        generation !== this._loadGeneration ||
+        childId !== this._selectedChildId
+      ) {
+        return;
+      }
+      this._events = events;
       this._error = "";
     } catch (error) {
+      if (generation !== this._loadGeneration) {
+        return;
+      }
       console.error("Infant Care card request failed", error);
+      this._events = [];
       this._error = error.message === "unsupported_language"
         ? this._tr.errors.unsupportedLanguage
         : this._tr.errors.requestFailed;
     } finally {
-      this._busy = false;
-      this._render();
+      if (generation === this._loadGeneration) {
+        this._busy = false;
+        this._render();
+      }
     }
   }
 
@@ -286,9 +306,11 @@ class InfantCareCard extends HTMLElement {
     const action = target.dataset.action;
     if (action === "child-select") {
       this._selectedChildId = target.value;
+      this._events = [];
       this._form = null;
       this._filters = { eventType: "", start: "", end: "", quickFilter: "" };
       this._loadData();
+      this._render();
       return;
     }
     if (action === "filter-type") {

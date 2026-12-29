@@ -88,6 +88,11 @@ async def test_websocket_config_and_event_history(hass, config_entry) -> None:
     events = connection.results[-1][1]
     assert [event["id"] for event in events] == ["first", "bottle", "last"]
 
+    _call(hass, WS_TYPE_EVENTS_LIST, connection, child_id="child-2")
+    other_child_events = connection.results[-1][1]
+    assert [event["id"] for event in other_child_events] == ["other"]
+    assert other_child_events[0]["child_id"] == "child-2"
+
     _call(
         hass,
         WS_TYPE_EVENTS_LIST,
