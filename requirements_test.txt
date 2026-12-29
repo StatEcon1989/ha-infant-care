@@ -2,4 +2,5 @@ pytest>=8.0
 pytest-asyncio>=0.23
 pytest-cov>=5.0
 PyYAML>=6.0
+probatio>=0.13
 voluptuous>=0.15

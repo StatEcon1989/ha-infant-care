@@ -2,6 +2,9 @@ from datetime import date
 
 import pytest
 import voluptuous as vol
+from probatio import to_field_list
+
+from homeassistant.helpers import config_validation as cv
 
 from custom_components.infant_care.config_flow import (
     InfantCareConfigFlow,
@@ -11,6 +14,10 @@ from custom_components.infant_care.const import CONF_CHILD_ID
 from custom_components.infant_care.store import ChildProfile, InfantCareStore
 
 
+def _assert_serializable(schema) -> None:
+    assert to_field_list(schema, custom_serializer=cv.custom_serializer)
+
+
 async def test_config_flow_creates_single_german_entry(hass) -> None:
     flow = InfantCareConfigFlow()
     flow.hass = hass
@@ -18,6 +25,7 @@ async def test_config_flow_creates_single_german_entry(hass) -> None:
     form = await flow.async_step_user()
     assert form["type"] == "form"
     assert form["step_id"] == "user"
+    _assert_serializable(form["data_schema"])
 
     result = await flow.async_step_user({"language": "de"})
     assert result == {
@@ -44,6 +52,7 @@ async def test_options_flow_adds_child_with_metric_defaults(
     assert menu["menu_options"] == ["add_child", "language"]
 
     form = await flow.async_step_add_child()
+    _assert_serializable(form["data_schema"])
     user_input = form["data_schema"](
         {"name": " Ada ", "date_of_birth": "2025-01-02"}
     )
@@ -78,8 +87,10 @@ async def test_options_flow_edits_selected_child(hass, config_entry) -> None:
 
     selection = await flow.async_step_edit_child()
     assert selection["step_id"] == "edit_child"
+    _assert_serializable(selection["data_schema"])
     details = await flow.async_step_edit_child({CONF_CHILD_ID: child.id})
     assert details["step_id"] == "edit_child_details"
+    _assert_serializable(details["data_schema"])
 
     user_input = details["data_schema"](
         {
@@ -111,17 +122,44 @@ async def test_options_flow_validates_names_and_language(
     flow.hass = hass
 
     form = await flow.async_step_add_child()
-    with pytest.raises(vol.Invalid, match="invalid_name"):
-        form["data_schema"](
-            {"name": "   ", "date_of_birth": "2025-01-02"}
-        )
+    user_input = form["data_schema"](
+        {"name": "   ", "date_of_birth": "2025-01-02"}
+    )
+    result = await flow.async_step_add_child(user_input)
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "invalid_name"}
 
     language_form = await flow.async_step_language()
+    _assert_serializable(language_form["data_schema"])
     with pytest.raises(vol.Invalid):
         language_form["data_schema"]({"language": "en"})
 
     result = await flow.async_step_language({"language": "de"})
     assert result["data"] == {"language": "de"}
+
+
+async def test_options_flow_rejects_blank_name_when_editing(
+    hass, config_entry
+) -> None:
+    store = InfantCareStore(hass)
+    child = ChildProfile(
+        id="child-1",
+        name="Ada",
+        date_of_birth=date(2025, 1, 2),
+    )
+    await store.async_add_child(child)
+    flow = InfantCareOptionsFlow(config_entry)
+    flow.hass = hass
+    details = await flow.async_step_edit_child({CONF_CHILD_ID: child.id})
+    user_input = details["data_schema"](
+        {"name": "   ", "date_of_birth": "2025-01-02"}
+    )
+
+    result = await flow.async_step_edit_child_details(user_input)
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "invalid_name"}
+    assert (await store.async_get_child(child.id)).name == "Ada"
 
 
 async def test_options_flow_aborts_edit_without_children(
