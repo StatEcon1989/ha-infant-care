@@ -38,6 +38,6 @@ jobs:
         with:
           node-version: "22"
       - name: Check card module syntax
-        run: node --check www/infant-care-card/infant-care-card.js
+        run: node --check custom_components/infant_care/www/infant-care-card/infant-care-card.js
       - name: Run card tests
-        run: node --test www/infant-care-card/tests/*.test.js
+        run: node --test custom_components/infant_care/www/infant-care-card/tests/*.test.js

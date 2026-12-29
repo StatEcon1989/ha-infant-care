@@ -4,6 +4,7 @@ TITLE = "Infant Care"
 STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 2
 PLATFORMS = ("sensor",)
+CARD_URL_PATH = "/infant_care/card"
 
 CONF_CAREGIVER = "caregiver"
 CONF_CHILD_ID = "child_id"

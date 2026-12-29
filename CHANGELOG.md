@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed HACS installation by adding repository metadata and packaging the dashboard card inside the integration.
+
 ## 0.0.3
 
 - Added the local German dashboard card with quick logging, timeline editing, filters, and quick answers.
