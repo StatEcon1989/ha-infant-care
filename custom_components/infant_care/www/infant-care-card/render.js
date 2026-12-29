@@ -95,24 +95,26 @@ export function renderForm(form, tr, events) {
   const title = form.mode === "edit" ? tr.labels.editEntry : tr.labels.newEntry;
   const submitLabel = form.mode === "edit" ? tr.labels.save : tr.labels.add;
   return `
-    <form class="event-form" data-action="save-event">
-      <h3>${escapeHtml(title)}</h3>
-      ${field(tr.labels.eventType, `
-        <select data-action="form-type">
-          ${options(EVENT_TYPES.map((type) => ({ value: type, label: tr.eventTypes[type] })), form.type)}
-        </select>`)}
-      ${field(tr.labels.timestamp, `<input data-field="timestamp" type="datetime-local" value="${escapeHtml(form.timestamp)}" required>`)}
-      ${field(tr.labels.caregiver, `<input data-field="caregiver" value="${escapeHtml(form.caregiver)}">`)}
-      ${renderFields(form, tr, events)}
-      <details class="comment-field" ${form.comment ? "open" : ""}>
-        <summary>${icon("comment-text-outline")}${escapeHtml(tr.labels.comment)}</summary>
-        <textarea data-field="comment">${escapeHtml(form.comment)}</textarea>
-      </details>
-      <div class="form-actions">
-        <button type="submit">${icon(form.mode === "edit" ? "content-save" : "plus")}${escapeHtml(submitLabel)}</button>
-        <button type="button" data-action="cancel-edit">${icon("close")}${escapeHtml(tr.labels.cancel)}</button>
-      </div>
-    </form>`;
+    <dialog class="event-dialog" aria-labelledby="event-form-title">
+      <form class="event-form" data-action="save-event">
+        <h3 id="event-form-title">${escapeHtml(title)}</h3>
+        ${field(tr.labels.eventType, `
+          <select data-action="form-type">
+            ${options(EVENT_TYPES.map((type) => ({ value: type, label: tr.eventTypes[type] })), form.type)}
+          </select>`)}
+        ${field(tr.labels.timestamp, `<input data-field="timestamp" type="datetime-local" value="${escapeHtml(form.timestamp)}" required>`)}
+        ${field(tr.labels.caregiver, `<input data-field="caregiver" value="${escapeHtml(form.caregiver)}">`)}
+        ${renderFields(form, tr, events)}
+        <details class="comment-field" ${form.comment ? "open" : ""}>
+          <summary>${icon("comment-text-outline")}${escapeHtml(tr.labels.comment)}</summary>
+          <textarea data-field="comment">${escapeHtml(form.comment)}</textarea>
+        </details>
+        <div class="form-actions">
+          <button type="submit">${icon(form.mode === "edit" ? "content-save" : "plus")}${escapeHtml(submitLabel)}</button>
+          <button type="button" data-action="cancel-edit">${icon("close")}${escapeHtml(tr.labels.cancel)}</button>
+        </div>
+      </form>
+    </dialog>`;
 }
 
 export function renderTimeline(events, tr, formatDateTime) {

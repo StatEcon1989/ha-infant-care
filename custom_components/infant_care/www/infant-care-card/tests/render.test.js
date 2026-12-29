@@ -31,6 +31,18 @@ test("form renders steppers, medication history, and collapsed comments", () => 
   assert.match(medicationHtml, /mdi:plus/);
 });
 
+test("diaper form is modal and offers Pipi and Kacka", () => {
+  const diaper = createFormState({ eventType: "diaper" });
+  const html = renderForm(diaper, de, []);
+
+  assert.match(html, /<dialog class="event-dialog" aria-labelledby="event-form-title">/);
+  assert.match(html, /<\/dialog>/);
+  assert.match(html, /Pipi/);
+  assert.match(html, /Kacka/);
+  assert.match(html, /Pipi und Kacka/);
+  assert.doesNotMatch(html, /nass|verschmutzt/);
+});
+
 test("timeline renders labeled actions and escapes user content", () => {
   const html = renderTimeline([{
     id: "event-1",
@@ -48,5 +60,5 @@ test("timeline renders labeled actions and escapes user content", () => {
   assert.match(html, /mdi:delete/);
   assert.doesNotMatch(html, /<img src=x/);
   assert.match(html, /&lt;img src=x/);
-  assert.match(html, /nass/);
+  assert.match(html, /Pipi/);
 });

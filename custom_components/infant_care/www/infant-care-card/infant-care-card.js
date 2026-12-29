@@ -2,6 +2,7 @@ import de from "./translations/de.js";
 import styles from "./styles.js";
 import {
   EVENT_TYPES,
+  QUICK_LOG_TYPES,
   createFormState,
   escapeHtml,
   eventSummary,
@@ -140,7 +141,7 @@ class InfantCareCard extends HTMLElement {
       <h3>${escapeHtml(tr.labels.quickLog)}</h3>
       <div class="quick-grid">
         ${EVENT_TYPES.map((type) => {
-          const action = ["diaper", "breastfeeding", "bottle"].includes(type)
+          const action = QUICK_LOG_TYPES.includes(type)
             ? "quick-log"
             : "open-create";
           return `<button type="button" data-action="${action}" data-event-type="${type}" ${this._selectedChildId ? "" : "disabled"}>
@@ -149,7 +150,6 @@ class InfantCareCard extends HTMLElement {
         }).join("")}
       </div>
       ${this._renderFilters(visibleEvents)}
-      ${this._form ? renderForm(this._form, tr, this._events) : ""}
       <h3>${escapeHtml(tr.labels.timeline)}</h3>
       ${renderTimeline(visibleEvents, tr, (value) => this._formatDateTime(value))}
     ` : `<p>${escapeHtml(tr.labels.noChildren)}</p>`;
@@ -167,7 +167,18 @@ class InfantCareCard extends HTMLElement {
         ${this._error ? `<div class="error" role="alert">${escapeHtml(this._error)}</div>` : ""}
         ${this._success ? `<div class="success" role="status">${escapeHtml(this._success)}</div>` : ""}
         ${content}
-      </div>`;
+      </div>
+      ${this._form ? renderForm(this._form, tr, this._events) : ""}`;
+    const dialog = this.querySelector(".event-dialog");
+    if (dialog) {
+      dialog.addEventListener("close", () => {
+        if (this._form) {
+          this._form = null;
+          this._render();
+        }
+      }, { once: true });
+      dialog.showModal();
+    }
   }
 
   _renderFilters(visibleEvents) {

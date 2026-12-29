@@ -82,9 +82,9 @@ export default {
     temperature: "Letzte Temperatur",
   },
   diaperStates: {
-    wet: "nass",
-    dirty: "verschmutzt",
-    both: "nass und verschmutzt",
+    wet: "Pipi",
+    dirty: "Kacka",
+    both: "Pipi und Kacka",
   },
   sites: {
     axillary: "Achsel",

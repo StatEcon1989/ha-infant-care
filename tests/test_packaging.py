@@ -40,7 +40,11 @@ def test_hacs_metadata_matches_integration_manifest() -> None:
 
     assert metadata["name"] == manifest["name"]
     assert metadata["content_in_root"] is False
-    assert set(manifest["dependencies"]) == {"http", "websocket_api"}
+    assert set(manifest["dependencies"]) == {
+        "frontend",
+        "http",
+        "websocket_api",
+    }
     for key in (
         "domain",
         "documentation",

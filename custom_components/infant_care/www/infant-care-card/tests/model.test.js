@@ -54,10 +54,21 @@ test("filterEvents sorts, filters types, children, and inclusive time ranges", (
   assert.equal(events[0].id, "diaper");
 });
 
-test("quickLogFields reuses last values and only supplies a categorical diaper default", () => {
-  assert.deepEqual(quickLogFields([], "diaper"), { state: "wet" });
+test("quickLogFields reuses feeding values and never bypasses the diaper form", () => {
+  const diaper = event(
+    "diaper-dirty",
+    "diaper",
+    "2025-01-02T09:30:00Z",
+    { state: "dirty" },
+  );
+  assert.equal(quickLogFields([], "diaper"), null);
+  assert.equal(quickLogFields([diaper], "diaper"), null);
   assert.equal(quickLogFields([], "breastfeeding"), null);
   assert.equal(quickLogFields([], "bottle"), null);
+  assert.equal(
+    createFormState({ eventType: "diaper", events: [diaper] }).fields.state,
+    "dirty",
+  );
 
   const breastfeeding = event(
     "feeding",
@@ -105,7 +116,7 @@ test("form states avoid assumed measurements and support sleep editing", () => {
 
 test("German event summaries and ongoing sleep need no logic strings", () => {
   const format = (value) => `formatted:${value}`;
-  assert.equal(eventSummary(events[0], de, format), "nass");
+  assert.equal(eventSummary(events[0], de, format), "Pipi");
   assert.equal(eventSummary(events[1], de, format), "120 ml");
   const sleep = event("sleep", "sleep", "2025-01-02T10:00:00Z", {
     start: "2025-01-02T08:00:00Z",
