@@ -22,14 +22,21 @@ Timers, health alerts, voice intents, and NFC automation are implemented in late
 
 ## Installation
 
-1. Copy `custom_components/infant_care/` into the `custom_components/` directory of your Home Assistant configuration.
-2. Copy `www/infant-care-card/` into the `www/infant-care-card/` directory of your Home Assistant configuration.
-3. Restart Home Assistant.
-4. Open **Settings > Devices & services > Add integration** and select **Infant Care**.
-5. Under **Settings > Dashboards > Resources**, add `/local/infant-care-card/infant-care-card.js` as a JavaScript module.
-6. Add a card of type `custom:infant-care-card` to a dashboard. The optional `child_id` setting selects the initial child.
+### Integration
 
-HACS distribution metadata and release packaging are planned for Phase 7.
+Home Assistant 2024.7 or newer is required for the packaged card's static-path API.
+
+**HACS:** add `https://github.com/StatEcon1989/ha-infant-care` as a custom repository in the **Integration** category, install **Infant Care**, and restart Home Assistant.
+
+**Manual:** copy `custom_components/infant_care/` into the `custom_components/` directory of your Home Assistant configuration and restart Home Assistant.
+
+### Dashboard card
+
+1. Open **Settings > Devices & services > Add integration** and select **Infant Care**.
+2. Under **Settings > Dashboards > Resources**, add `/infant_care/card/infant-care-card.js` as a JavaScript module.
+3. Add a card of type `custom:infant-care-card` to a dashboard. The optional `child_id` setting selects the initial child.
+
+The integration serves the packaged card locally from `custom_components/infant_care/www/infant-care-card/`; no separate `www` copy or external resource is needed. Release automation and catalog branding remain planned for Phase 7.
 
 ## Configuration
 
@@ -54,7 +61,7 @@ The vanilla-JavaScript card uses only local modules and authenticated Home Assis
 - A newest-first timeline with labeled edit and delete actions.
 - Child, event-type, and inclusive time-range filters, plus one-tap quick answers for the last diaper, feeding, medication, or temperature.
 
-All card labels and messages live in `www/infant-care-card/translations/de.js`. User content is HTML-escaped before rendering.
+All card labels and messages live in `custom_components/infant_care/www/infant-care-card/translations/de.js`. User content is HTML-escaped before rendering.
 
 ## Care event services
 
@@ -131,7 +138,7 @@ Install the test dependencies and run the full suite:
 ```bash
 python -m pip install -r requirements_test.txt
 python -m pytest tests/
-node --test www/infant-care-card/tests/*.test.js
+node --test custom_components/infant_care/www/infant-care-card/tests/*.test.js
 ```
 
 The Python suite uses a mocked Home Assistant core and does not require a running Home Assistant instance. The card tests use Node's built-in test runner and require no npm packages. Both suites run in GitHub Actions.

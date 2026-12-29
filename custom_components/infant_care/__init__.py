@@ -1,18 +1,31 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LANGUAGE
 from homeassistant.core import HomeAssistant
 
-from .const import DEFAULT_LANGUAGE, DOMAIN, PLATFORMS
+from .const import CARD_URL_PATH, DEFAULT_LANGUAGE, DOMAIN, PLATFORMS
 from .services import async_register_services, async_unregister_services
 from .store import InfantCareData, InfantCareStore
 from .websocket import async_register_websocket_commands
 
+CARD_DIR = Path(__file__).parent / "www" / "infant-care-card"
+
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    await hass.http.async_register_static_paths(
+        [
+            StaticPathConfig(
+                url_path=CARD_URL_PATH,
+                path=str(CARD_DIR),
+                cache_headers=False,
+            )
+        ]
+    )
     async_register_websocket_commands(hass)
     return True
 

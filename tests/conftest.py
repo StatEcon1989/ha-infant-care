@@ -43,6 +43,7 @@ class FakeServiceCall:
 def _install_homeassistant_stubs() -> None:
     homeassistant = _module("homeassistant")
     components = _module("homeassistant.components")
+    http = _module("homeassistant.components.http")
     sensor = _module("homeassistant.components.sensor")
     websocket_api = _module("homeassistant.components.websocket_api")
     config_entries = _module("homeassistant.config_entries")
@@ -166,6 +167,17 @@ def _install_homeassistant_stubs() -> None:
         ) -> dict[str, Any]:
             raise NotImplementedError
 
+    class StaticPathConfig:
+        def __init__(
+            self,
+            url_path: str,
+            path: str,
+            cache_headers: bool = True,
+        ) -> None:
+            self.url_path = url_path
+            self.path = path
+            self.cache_headers = cache_headers
+
     class DeviceInfo(dict):
         def __init__(self, **kwargs: Any) -> None:
             super().__init__(**kwargs)
@@ -267,6 +279,7 @@ def _install_homeassistant_stubs() -> None:
     config_validation.datetime = parse_datetime
     config_validation.string = str
     device_registry.DeviceInfo = DeviceInfo
+    http.StaticPathConfig = StaticPathConfig
     entity.Entity = Entity
     storage.Store = Store
     sensor.SensorEntity = SensorEntity
@@ -279,6 +292,7 @@ def _install_homeassistant_stubs() -> None:
     dt.get_default_time_zone = get_default_time_zone
     homeassistant.config_entries = config_entries
     homeassistant.components = components
+    components.http = http
     components.sensor = sensor
     components.websocket_api = websocket_api
     helpers.config_validation = config_validation
@@ -402,6 +416,14 @@ class FakeConfigEntry:
         self.unload_callbacks.append(function)
 
 
+class FakeHttp:
+    def __init__(self) -> None:
+        self.static_paths = []
+
+    async def async_register_static_paths(self, configs) -> None:
+        self.static_paths.extend(configs)
+
+
 class FakeHass:
     def __init__(self) -> None:
         self.data: dict[str, Any] = {}
@@ -410,6 +432,7 @@ class FakeHass:
         self.config_entries = FakeConfigEntries()
         self.bus = FakeBus()
         self.auth = FakeAuth()
+        self.http = FakeHttp()
         self.websocket_commands: dict[str, Any] = {}
 
 
