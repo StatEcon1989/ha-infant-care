@@ -11,6 +11,7 @@ from homeassistant.const import CONF_LANGUAGE, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import selector
 
 from .const import (
     CONF_CHILD_ID,
@@ -55,7 +56,7 @@ def _child_schema(defaults: ChildProfile | None = None) -> vol.Schema:
     return vol.Schema(
         {
             name_key: cv.string,
-            date_of_birth_key: cv.date,
+            date_of_birth_key: selector.DateSelector(),
             vol.Required(
                 CONF_FEVER_THRESHOLD,
                 default=fever_threshold,

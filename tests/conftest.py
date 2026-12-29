@@ -56,6 +56,7 @@ def _install_homeassistant_stubs() -> None:
     exceptions = _module("homeassistant.exceptions")
     helpers = _module("homeassistant.helpers")
     config_validation = _module("homeassistant.helpers.config_validation")
+    selector = _module("homeassistant.helpers.selector")
     device_registry = _module("homeassistant.helpers.device_registry")
     entity = _module("homeassistant.helpers.entity")
     storage = _module("homeassistant.helpers.storage")
@@ -233,13 +234,27 @@ def _install_homeassistant_stubs() -> None:
         except ValueError as error:
             raise vol.Invalid("invalid_datetime") from error
 
+    class Selector:
+        selector_type = ""
+
+        def __init__(self, config: dict[str, Any] | None = None) -> None:
+            self.config = config or {}
+
+        def serialize(self) -> dict[str, Any]:
+            return {"selector": {self.selector_type: self.config}}
+
+    class DateSelector(Selector):
+        selector_type = "date"
+
+        def __call__(self, value: Any) -> Any:
+            parse_date(value)
+            return value
+
     def custom_serializer(value: Any) -> Any:
         if value is str:
-            return {"type": "text"}
-        if value is parse_date:
-            return {"type": "date"}
-        if value is parse_datetime:
-            return {"type": "datetime"}
+            return {"type": "string"}
+        if isinstance(value, Selector):
+            return value.serialize()
         return probatio.UNSUPPORTED
 
     def utcnow() -> datetime:
@@ -291,6 +306,8 @@ def _install_homeassistant_stubs() -> None:
     config_validation.datetime = parse_datetime
     config_validation.string = str
     config_validation.custom_serializer = custom_serializer
+    selector.Selector = Selector
+    selector.DateSelector = DateSelector
     device_registry.DeviceInfo = DeviceInfo
     http.StaticPathConfig = StaticPathConfig
     entity.Entity = Entity
@@ -309,6 +326,7 @@ def _install_homeassistant_stubs() -> None:
     components.sensor = sensor
     components.websocket_api = websocket_api
     helpers.config_validation = config_validation
+    helpers.selector = selector
     helpers.device_registry = device_registry
     helpers.entity = entity
     util.dt = dt

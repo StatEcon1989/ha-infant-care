@@ -14,8 +14,10 @@ from custom_components.infant_care.const import CONF_CHILD_ID
 from custom_components.infant_care.store import ChildProfile, InfantCareStore
 
 
-def _assert_serializable(schema) -> None:
-    assert to_field_list(schema, custom_serializer=cv.custom_serializer)
+def _assert_serializable(schema):
+    fields = to_field_list(schema, custom_serializer=cv.custom_serializer)
+    assert fields
+    return fields
 
 
 async def test_config_flow_creates_single_german_entry(hass) -> None:
@@ -52,11 +54,15 @@ async def test_options_flow_adds_child_with_metric_defaults(
     assert menu["menu_options"] == ["add_child", "language"]
 
     form = await flow.async_step_add_child()
-    _assert_serializable(form["data_schema"])
+    fields = _assert_serializable(form["data_schema"])
+    date_field = next(
+        field for field in fields if field["name"] == "date_of_birth"
+    )
+    assert date_field["selector"] == {"date": {}}
     user_input = form["data_schema"](
         {"name": " Ada ", "date_of_birth": "2025-01-02"}
     )
-    assert user_input["date_of_birth"] == date(2025, 1, 2)
+    assert user_input["date_of_birth"] == "2025-01-02"
     assert user_input["fever_threshold"] == 38.0
     assert user_input["dehydration_window"] == 6
 
@@ -68,6 +74,7 @@ async def test_options_flow_adds_child_with_metric_defaults(
     await store.async_load()
     assert len(store.children) == 1
     assert store.children[0].name == "Ada"
+    assert store.children[0].date_of_birth == date(2025, 1, 2)
     assert store.children[0].id
 
 
