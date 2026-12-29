@@ -1,0 +1,129 @@
+from datetime import date
+
+import pytest
+import voluptuous as vol
+
+from custom_components.infant_care.config_flow import (
+    InfantCareConfigFlow,
+    InfantCareOptionsFlow,
+)
+from custom_components.infant_care.const import CONF_CHILD_ID
+from custom_components.infant_care.store import ChildProfile, InfantCareStore
+
+
+async def test_config_flow_creates_single_german_entry(hass) -> None:
+    flow = InfantCareConfigFlow()
+    flow.hass = hass
+
+    form = await flow.async_step_user()
+    assert form["type"] == "form"
+    assert form["step_id"] == "user"
+
+    result = await flow.async_step_user({"language": "de"})
+    assert result == {
+        "type": "create_entry",
+        "title": "Infant Care",
+        "data": {"language": "de"},
+    }
+
+    hass.config_entries.entries.append(object())
+    aborted = await flow.async_step_user({"language": "de"})
+    assert aborted == {
+        "type": "abort",
+        "reason": "single_instance_allowed",
+    }
+
+
+async def test_options_flow_adds_child_with_metric_defaults(hass) -> None:
+    flow = InfantCareOptionsFlow()
+    flow.hass = hass
+
+    menu = await flow.async_step_init()
+    assert menu["menu_options"] == ["add_child", "language"]
+
+    form = await flow.async_step_add_child()
+    user_input = form["data_schema"](
+        {"name": " Ada ", "date_of_birth": "2025-01-02"}
+    )
+    assert user_input["date_of_birth"] == date(2025, 1, 2)
+    assert user_input["fever_threshold"] == 38.0
+    assert user_input["dehydration_window"] == 6
+
+    result = await flow.async_step_add_child(user_input)
+    assert result["type"] == "create_entry"
+    assert result["data"] == {"language": "de"}
+
+    store = InfantCareStore(hass)
+    await store.async_load()
+    assert len(store.children) == 1
+    assert store.children[0].name == "Ada"
+    assert store.children[0].id
+
+
+async def test_options_flow_edits_selected_child(hass) -> None:
+    store = InfantCareStore(hass)
+    child = ChildProfile(
+        id="child-1",
+        name="Ada",
+        date_of_birth=date(2025, 1, 2),
+    )
+    await store.async_add_child(child)
+    flow = InfantCareOptionsFlow()
+    flow.hass = hass
+
+    menu = await flow.async_step_init()
+    assert menu["menu_options"] == ["add_child", "edit_child", "language"]
+
+    selection = await flow.async_step_edit_child()
+    assert selection["step_id"] == "edit_child"
+    details = await flow.async_step_edit_child({CONF_CHILD_ID: child.id})
+    assert details["step_id"] == "edit_child_details"
+
+    user_input = details["data_schema"](
+        {
+            "name": "Ada Lovelace",
+            "date_of_birth": "2025-01-03",
+            "fever_threshold": "38.5",
+            "dehydration_window": "8",
+        }
+    )
+    result = await flow.async_step_edit_child_details(user_input)
+
+    assert result["type"] == "create_entry"
+    reloaded = InfantCareStore(hass)
+    await reloaded.async_load()
+    updated = await reloaded.async_get_child(child.id)
+    assert updated == ChildProfile(
+        id="child-1",
+        name="Ada Lovelace",
+        date_of_birth=date(2025, 1, 3),
+        fever_threshold=38.5,
+        dehydration_window=8,
+    )
+
+
+async def test_options_flow_validates_names_and_language(hass) -> None:
+    flow = InfantCareOptionsFlow()
+    flow.hass = hass
+
+    form = await flow.async_step_add_child()
+    with pytest.raises(vol.Invalid, match="invalid_name"):
+        form["data_schema"](
+            {"name": "   ", "date_of_birth": "2025-01-02"}
+        )
+
+    language_form = await flow.async_step_language()
+    with pytest.raises(vol.Invalid):
+        language_form["data_schema"]({"language": "en"})
+
+    result = await flow.async_step_language({"language": "de"})
+    assert result["data"] == {"language": "de"}
+
+
+async def test_options_flow_aborts_edit_without_children(hass) -> None:
+    flow = InfantCareOptionsFlow()
+    flow.hass = hass
+
+    result = await flow.async_step_edit_child()
+
+    assert result == {"type": "abort", "reason": "no_children"}

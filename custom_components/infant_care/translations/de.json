@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Infant Care einrichten",
+        "description": "Wähle die Sprache der Integration. Kindesprofile fügst du anschließend über die Integrationsoptionen hinzu.",
+        "data": {
+          "language": "Sprache"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Infant Care ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Infant Care konfigurieren",
+        "menu_options": {
+          "add_child": "Kindesprofil hinzufügen",
+          "edit_child": "Kindesprofil bearbeiten",
+          "language": "Sprache ändern"
+        }
+      },
+      "add_child": {
+        "title": "Kindesprofil hinzufügen",
+        "data": {
+          "name": "Name",
+          "date_of_birth": "Geburtsdatum (JJJJ-MM-TT)",
+          "fever_threshold": "Fieber-Schwellenwert in °C",
+          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden"
+        }
+      },
+      "edit_child": {
+        "title": "Kindesprofil auswählen",
+        "data": {
+          "child_id": "Kindesprofil"
+        }
+      },
+      "edit_child_details": {
+        "title": "Kindesprofil bearbeiten",
+        "data": {
+          "name": "Name",
+          "date_of_birth": "Geburtsdatum (JJJJ-MM-TT)",
+          "fever_threshold": "Fieber-Schwellenwert in °C",
+          "dehydration_window": "Zeitfenster für die Trink- und Windel-Erinnerung in Stunden"
+        }
+      },
+      "language": {
+        "title": "Sprache ändern",
+        "data": {
+          "language": "Sprache"
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Bitte gib einen Namen ein."
+    },
+    "abort": {
+      "no_children": "Es sind noch keine Kindesprofile vorhanden.",
+      "unknown_child": "Das ausgewählte Kindesprofil wurde nicht gefunden."
+    }
+  }
+}
