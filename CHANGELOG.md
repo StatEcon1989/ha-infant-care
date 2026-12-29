@@ -7,3 +7,4 @@
 - Added versioned local Store persistence for language and child profiles.
 - Added the integration service registration lifecycle.
 - Added mocked-Home Assistant unit tests for Phase 1.
+- Added a pytest GitHub Actions workflow and repository status badges.
