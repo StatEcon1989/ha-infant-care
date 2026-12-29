@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.0.4
+
+- Registered the packaged dashboard card automatically after integration setup, removing the manual dashboard-resource import.
+- Moved create and edit forms into modal popups.
+- Added diaper type selection with the German labels Pipi, Kacka, and Pipi und Kacka instead of always logging a wet diaper.
 - Fixed HACS installation by adding repository metadata and packaging the dashboard card inside the integration.
 - Added missing service metadata and root translation strings so Home Assistant loads services and config flows correctly.
 - Fixed child-profile forms by removing the custom schema validator that Probatio could not serialize.

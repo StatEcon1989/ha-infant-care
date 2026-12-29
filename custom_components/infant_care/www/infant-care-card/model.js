@@ -11,6 +11,7 @@ export const EVENT_TYPES = [
 ];
 
 export const FEEDING_TYPES = ["breastfeeding", "bottle", "solids"];
+export const QUICK_LOG_TYPES = ["breastfeeding", "bottle"];
 
 export const QUICK_FILTER_TYPES = {
   diaper: ["diaper"],
@@ -70,11 +71,11 @@ export function filterEvents(events, filters = {}) {
 }
 
 export function quickLogFields(events, eventType) {
-  const previous = latestEvent(events, eventType);
-  if (previous) {
-    return { ...previous.fields };
+  if (!QUICK_LOG_TYPES.includes(eventType)) {
+    return null;
   }
-  return eventType === "diaper" ? { state: "wet" } : null;
+  const previous = latestEvent(events, eventType);
+  return previous ? { ...previous.fields } : null;
 }
 
 export function medicationPresets(events) {

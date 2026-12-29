@@ -54,7 +54,8 @@ Entries are fully editable and deletable after logging.
 ### Usability requirements (applies to the whole UI)
 
 - Self-explanatory components: every button carries a clear label and an icon, no hidden gestures, no ambiguous symbols.
-- Minimal interaction for common event types: diaper, breastfeeding, and bottle can be logged with a single tap. Defaults are timestamp now, caregiver logged-in user, and the values used last time for that child.
+- Minimal interaction for common event types: breastfeeding and bottle can be logged with a single tap using the values last used for that child. Diaper logging opens a type selector with **Pipi**, **Kacka**, and **Pipi und Kacka**, preselected to the last-used type. Defaults are timestamp now and caregiver logged-in user.
+- Create and edit forms open in a modal popup. Installing the integration through the Marketplace also registers the packaged card automatically, without a manual dashboard-resource import.
 - Typing is the exception: numeric values use steppers or pickers, medication name and dosage are remembered per child and selectable from a short list instead of retyped.
 - The comment field is always optional and collapsed by default.
 - The child selector is only shown when more than one child profile exists.
@@ -127,7 +128,7 @@ Entries are fully editable and deletable after logging.
 
 - Unit tests for storage, timers, and alert logic, README with install and usage docs, HACS-compatible repository structure, versioned releases.
 - **Integration branding:** add and validate `custom_components/infant_care/brand/icon.png` and `icon@2x.png`, with dark or logo variants where required, so the integration icon is visible in both HACS and Home Assistant. Local integration brand images require Home Assistant 2026.3 or newer; either raise and document the minimum Home Assistant version accordingly or provide a fallback through `home-assistant/brands` for older supported versions. Verify the icon in the HACS listing and under **Settings > Devices & services**, not only by checking that the files exist.
-- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.3` for manifest version `0.0.3`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
+- **Release version display:** publish GitHub releases with semantic-version tags exactly matching the `version` in `custom_components/infant_care/manifest.json` (for example, tag `0.0.4` for manifest version `0.0.4`). Automate release creation and add CI validation that rejects tag/manifest mismatches. Generate release notes from `CHANGELOG.md` and verify that HACS update notifications show the actual version number rather than a commit hash.
 
 ## 8. Repository Structure for the Coding Agent
 

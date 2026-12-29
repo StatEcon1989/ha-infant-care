@@ -32,11 +32,12 @@ Home Assistant 2024.7 or newer is required for the packaged card's static-path A
 
 ### Dashboard card
 
-1. Open **Settings > Devices & services > Add integration** and select **Infant Care**.
-2. Under **Settings > Dashboards > Resources**, add `/infant_care/card/infant-care-card.js` as a JavaScript module.
-3. Add a card of type `custom:infant-care-card` to a dashboard. The optional `child_id` setting selects the initial child.
+1. Open **Settings > Devices & services > Add integration** and select **Infant Care**. Once the config entry is loaded, the integration registers the packaged card automatically as a frontend JavaScript module; no manual entry under **Settings > Dashboards > Resources** is needed.
+2. Add a card of type `custom:infant-care-card` to a dashboard. The optional `child_id` setting selects the initial child.
 
-The integration serves the packaged card locally from `custom_components/infant_care/www/infant-care-card/`; no separate `www` copy or external resource is needed. Release automation and catalog branding remain planned for Phase 7.
+After an update, restart Home Assistant and hard-refresh the browser so the new module is loaded. If you previously added `/infant_care/card/infant-care-card.js` manually as a dashboard resource, remove that duplicate resource.
+
+The integration serves the packaged card locally from `custom_components/infant_care/www/infant-care-card/`; no separate `www` copy, external resource, or manual resource import is needed. Release automation and catalog branding remain planned for Phase 7.
 
 ## Configuration
 
@@ -55,7 +56,9 @@ The default fever threshold is 38.0 °C and the default dehydration window is 6 
 The vanilla-JavaScript card uses only local modules and authenticated Home Assistant WebSocket/service calls. It provides:
 
 - Large, labeled icon buttons for every event type.
-- One-tap diaper logging and one-tap breastfeeding/bottle logging with the selected child's last-used values. The first breastfeeding or bottle entry opens a form so no feeding amount or duration is assumed; later entries reuse those values.
+- One-tap breastfeeding/bottle logging with the selected child's last-used values. The first breastfeeding or bottle entry opens a form so no feeding amount or duration is assumed; later entries reuse those values.
+- Diaper logging opens a type selector with **Pipi**, **Kacka**, and **Pipi und Kacka**, preselected to the child's last-used type. Stored values remain `wet`, `dirty`, and `both`.
+- Create and edit forms open in a modal popup instead of expanding below the dashboard card.
 - Numeric steppers, medication presets from previous entries, and an optional comment field collapsed by default.
 - A child selector only when multiple profiles exist. The caregiver defaults to the logged-in HA user and quick-log timestamps default to now.
 - A newest-first timeline with labeled edit and delete actions.

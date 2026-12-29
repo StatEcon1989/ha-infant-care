@@ -2,7 +2,12 @@ from custom_components.infant_care import (
     async_setup_entry,
     async_unload_entry,
 )
-from custom_components.infant_care.const import DOMAIN, STORAGE_KEY, STORAGE_VERSION
+from custom_components.infant_care.const import (
+    CARD_URL_PATH,
+    DOMAIN,
+    STORAGE_KEY,
+    STORAGE_VERSION,
+)
 from custom_components.infant_care.services import ServiceDefinition
 from custom_components.infant_care.store import InfantCareStore
 import custom_components.infant_care.services as services
@@ -30,6 +35,9 @@ async def test_setup_registers_services_and_unload_removes_them(
     assert hass.config_entries.forwarded == [
         (config_entry.entry_id, ("sensor",))
     ]
+    assert hass.data["frontend_extra_module_url"] == {
+        f"{CARD_URL_PATH}/infant-care-card.js?v=1.2.3"
+    }
 
     for listener in config_entry.update_listeners:
         await listener(hass, config_entry)
@@ -41,3 +49,4 @@ async def test_setup_registers_services_and_unload_removes_them(
         (config_entry.entry_id, ("sensor",))
     ]
     assert DOMAIN not in hass.data
+    assert not hass.data["frontend_extra_module_url"]

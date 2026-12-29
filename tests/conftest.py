@@ -46,6 +46,7 @@ class FakeServiceCall:
 def _install_homeassistant_stubs() -> None:
     homeassistant = _module("homeassistant")
     components = _module("homeassistant.components")
+    frontend = _module("homeassistant.components.frontend")
     http = _module("homeassistant.components.http")
     sensor = _module("homeassistant.components.sensor")
     websocket_api = _module("homeassistant.components.websocket_api")
@@ -216,6 +217,12 @@ def _install_homeassistant_stubs() -> None:
     class UnitOfLength(StrEnum):
         CENTIMETERS = "cm"
 
+    def add_extra_js_url(hass: FakeHass, url: str) -> None:
+        hass.data["frontend_extra_module_url"].add(url)
+
+    def remove_extra_js_url(hass: FakeHass, url: str) -> None:
+        hass.data["frontend_extra_module_url"].remove(url)
+
     def callback(function: Any) -> Any:
         return function
 
@@ -291,6 +298,8 @@ def _install_homeassistant_stubs() -> None:
     config_entries.ConfigFlow = ConfigFlow
     config_entries.OptionsFlow = OptionsFlow
     config_entries.ConfigEntry = ConfigEntry
+    frontend.add_extra_js_url = add_extra_js_url
+    frontend.remove_extra_js_url = remove_extra_js_url
     const.CONF_LANGUAGE = "language"
     const.CONF_NAME = "name"
     const.UnitOfTemperature = UnitOfTemperature
@@ -322,6 +331,7 @@ def _install_homeassistant_stubs() -> None:
     dt.get_default_time_zone = get_default_time_zone
     homeassistant.config_entries = config_entries
     homeassistant.components = components
+    components.frontend = frontend
     components.http = http
     components.sensor = sensor
     components.websocket_api = websocket_api
@@ -455,15 +465,21 @@ class FakeHttp:
         self.static_paths.extend(configs)
 
 
+class FakeLoader:
+    async def async_get_integration(self, domain: str) -> SimpleNamespace:
+        return SimpleNamespace(version="1.2.3")
+
+
 class FakeHass:
     def __init__(self) -> None:
-        self.data: dict[str, Any] = {}
+        self.data: dict[str, Any] = {"frontend_extra_module_url": set()}
         self.storage_data: dict[tuple[str, int], dict[str, Any]] = {}
         self.services = FakeServiceRegistry(self)
         self.config_entries = FakeConfigEntries()
         self.bus = FakeBus()
         self.auth = FakeAuth()
         self.http = FakeHttp()
+        self.loader = FakeLoader()
         self.websocket_commands: dict[str, Any] = {}
 
 

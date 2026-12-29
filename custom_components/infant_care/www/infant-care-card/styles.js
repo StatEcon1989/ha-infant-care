@@ -104,13 +104,30 @@ textarea {
 .success {
   color: var(--success-color, #237804);
 }
+.event-dialog {
+  background: var(--card-background-color, #fff);
+  border: 1px solid var(--divider-color, #d0d0d0);
+  border-radius: var(--ha-card-border-radius, 12px);
+  box-sizing: border-box;
+  color: var(--primary-text-color, #212121);
+  max-height: calc(100vh - 32px);
+  max-width: 100%;
+  padding: 0;
+  width: min(560px, calc(100vw - 32px));
+}
+.event-dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
 .event-form {
-  border-bottom: 1px solid var(--divider-color, #d0d0d0);
-  border-top: 1px solid var(--divider-color, #d0d0d0);
   display: grid;
   gap: 12px;
-  margin: 16px 0;
-  padding: 16px 0;
+  margin: 0;
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  padding: 20px;
+}
+.event-form h3 {
+  margin-top: 0;
 }
 .comment-field {
   display: grid;
