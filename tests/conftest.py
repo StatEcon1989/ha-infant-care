@@ -56,6 +56,7 @@ def _install_homeassistant_stubs() -> None:
     data_entry_flow = _module("homeassistant.data_entry_flow")
     exceptions = _module("homeassistant.exceptions")
     helpers = _module("homeassistant.helpers")
+    loader = _module("homeassistant.loader")
     config_validation = _module("homeassistant.helpers.config_validation")
     selector = _module("homeassistant.helpers.selector")
     device_registry = _module("homeassistant.helpers.device_registry")
@@ -222,6 +223,11 @@ def _install_homeassistant_stubs() -> None:
     class UnitOfLength(StrEnum):
         CENTIMETERS = "cm"
 
+    async def async_get_integration(
+        hass: FakeHass, domain: str
+    ) -> SimpleNamespace:
+        return SimpleNamespace(version="1.2.3")
+
     def add_extra_js_url(hass: FakeHass, url: str) -> None:
         hass.data["frontend_extra_module_url"].add(url)
 
@@ -305,6 +311,7 @@ def _install_homeassistant_stubs() -> None:
     config_entries.ConfigEntry = ConfigEntry
     frontend.add_extra_js_url = add_extra_js_url
     frontend.remove_extra_js_url = remove_extra_js_url
+    loader.async_get_integration = async_get_integration
     const.CONF_LANGUAGE = "language"
     const.CONF_NAME = "name"
     const.UnitOfTemperature = UnitOfTemperature
@@ -335,6 +342,7 @@ def _install_homeassistant_stubs() -> None:
     dt.as_utc = as_utc
     dt.get_default_time_zone = get_default_time_zone
     homeassistant.config_entries = config_entries
+    homeassistant.loader = loader
     homeassistant.components = components
     components.frontend = frontend
     components.http = http
@@ -470,11 +478,6 @@ class FakeHttp:
         self.static_paths.extend(configs)
 
 
-class FakeLoader:
-    async def async_get_integration(self, domain: str) -> SimpleNamespace:
-        return SimpleNamespace(version="1.2.3")
-
-
 class FakeHass:
     def __init__(self) -> None:
         self.data: dict[str, Any] = {"frontend_extra_module_url": set()}
@@ -484,7 +487,6 @@ class FakeHass:
         self.bus = FakeBus()
         self.auth = FakeAuth()
         self.http = FakeHttp()
-        self.loader = FakeLoader()
         self.websocket_commands: dict[str, Any] = {}
 
 

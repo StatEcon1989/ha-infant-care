@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.0.6
+
+- Fixed integration setup by using Home Assistant's module-level loader API when registering the dashboard card.
+
 ## 0.0.5
 
 - Fixed a card request race that could show one child's events under another child after switching profiles.

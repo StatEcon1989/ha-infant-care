@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from homeassistant import loader
 from homeassistant.components.frontend import (
     add_extra_js_url,
     remove_extra_js_url,
@@ -21,7 +22,7 @@ CARD_DIR = Path(__file__).parent / "www" / "infant-care-card"
 
 
 async def _async_card_script_url(hass: HomeAssistant) -> str:
-    integration = await hass.loader.async_get_integration(DOMAIN)
+    integration = await loader.async_get_integration(hass, DOMAIN)
     return f"{CARD_URL_PATH}/infant-care-card.js?v={integration.version}"
 
 
