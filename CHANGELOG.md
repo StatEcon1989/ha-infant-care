@@ -4,6 +4,7 @@
 
 - Fixed HACS installation by adding repository metadata and packaging the dashboard card inside the integration.
 - Added missing service metadata and root translation strings so Home Assistant loads services and config flows correctly.
+- Fixed child-profile forms by removing the custom schema validator that Probatio could not serialize.
 
 ## 0.0.3
 

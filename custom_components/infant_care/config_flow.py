@@ -27,13 +27,6 @@ from .const import (
 from .store import ChildProfile, InfantCareStore
 
 
-def _validate_name(value: str) -> str:
-    name = value.strip()
-    if not name:
-        raise vol.Invalid("invalid_name")
-    return name
-
-
 def _language_schema(default: str = DEFAULT_LANGUAGE) -> vol.Schema:
     return vol.Schema(
         {
@@ -61,7 +54,7 @@ def _child_schema(defaults: ChildProfile | None = None) -> vol.Schema:
 
     return vol.Schema(
         {
-            name_key: vol.All(cv.string, _validate_name),
+            name_key: cv.string,
             date_of_birth_key: cv.date,
             vol.Required(
                 CONF_FEVER_THRESHOLD,
@@ -148,6 +141,13 @@ class InfantCareOptionsFlow(config_entries.OptionsFlow):
                 data_schema=_child_schema(),
             )
 
+        if not str(user_input[CONF_NAME]).strip():
+            return self.async_show_form(
+                step_id="add_child",
+                data_schema=_child_schema(),
+                errors={"base": "invalid_name"},
+            )
+
         store = InfantCareStore(self.hass)
         await store.async_load()
         child = _child_from_input(uuid4().hex, user_input)
@@ -197,6 +197,13 @@ class InfantCareOptionsFlow(config_entries.OptionsFlow):
             return self.async_show_form(
                 step_id="edit_child_details",
                 data_schema=_child_schema(child),
+            )
+
+        if not str(user_input[CONF_NAME]).strip():
+            return self.async_show_form(
+                step_id="edit_child_details",
+                data_schema=_child_schema(child),
+                errors={"base": "invalid_name"},
             )
 
         await store.async_update_child(

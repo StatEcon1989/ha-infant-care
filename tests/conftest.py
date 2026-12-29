@@ -7,8 +7,11 @@ import sys
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
+import probatio
 import pytest
-import voluptuous as vol
+
+sys.modules["voluptuous"] = probatio
+vol = probatio
 
 
 def _module(name: str) -> ModuleType:
@@ -230,6 +233,15 @@ def _install_homeassistant_stubs() -> None:
         except ValueError as error:
             raise vol.Invalid("invalid_datetime") from error
 
+    def custom_serializer(value: Any) -> Any:
+        if value is str:
+            return {"type": "text"}
+        if value is parse_date:
+            return {"type": "date"}
+        if value is parse_datetime:
+            return {"type": "datetime"}
+        return probatio.UNSUPPORTED
+
     def utcnow() -> datetime:
         return datetime.now(timezone.utc)
 
@@ -278,6 +290,7 @@ def _install_homeassistant_stubs() -> None:
     config_validation.date = parse_date
     config_validation.datetime = parse_datetime
     config_validation.string = str
+    config_validation.custom_serializer = custom_serializer
     device_registry.DeviceInfo = DeviceInfo
     http.StaticPathConfig = StaticPathConfig
     entity.Entity = Entity
