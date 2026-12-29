@@ -138,14 +138,14 @@ def _service_error(translation_key: str) -> HomeAssistantError:
     )
 
 
-def _get_store(hass: HomeAssistant) -> InfantCareStore:
+def get_store(hass: HomeAssistant) -> InfantCareStore:
     domain_data = hass.data.get(DOMAIN, {})
     if not domain_data:
         raise _service_error("not_loaded")
     return next(iter(domain_data.values()))
 
 
-def _as_utc(value: datetime) -> datetime:
+def as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         value = value.replace(tzinfo=dt_util.get_default_time_zone())
     return dt_util.as_utc(value)
@@ -160,9 +160,9 @@ def _validate_fields(
         raise _service_error("invalid_event_fields") from error
 
     if event_type == EVENT_TYPE_SLEEP:
-        start = _as_utc(validated["start"])
+        start = as_utc(validated["start"])
         end_value = validated.get("end")
-        end = _as_utc(end_value) if end_value is not None else None
+        end = as_utc(end_value) if end_value is not None else None
         if end is not None and end <= start:
             raise _service_error("invalid_sleep_range")
         validated["start"] = start.isoformat()
@@ -183,7 +183,7 @@ async def _default_caregiver(call: ServiceCall) -> str:
 
 
 async def async_handle_log_event(call: ServiceCall) -> None:
-    store = _get_store(call.hass)
+    store = get_store(call.hass)
     child_id = str(call.data[CONF_CHILD_ID])
     if await store.async_get_child(child_id) is None:
         raise _service_error("unknown_child")
@@ -191,7 +191,7 @@ async def async_handle_log_event(call: ServiceCall) -> None:
     event_type = str(call.data[CONF_EVENT_TYPE])
     fields = _validate_fields(event_type, call.data[CONF_FIELDS])
     timestamp_value = call.data.get(CONF_TIMESTAMP)
-    timestamp = _as_utc(
+    timestamp = as_utc(
         timestamp_value if timestamp_value is not None else dt_util.utcnow()
     )
     comment = call.data.get(CONF_COMMENT)
@@ -216,7 +216,7 @@ async def async_handle_log_event(call: ServiceCall) -> None:
 
 
 async def async_handle_update_event(call: ServiceCall) -> None:
-    store = _get_store(call.hass)
+    store = get_store(call.hass)
     event_id = str(call.data[CONF_EVENT_ID])
     existing = store.get_event(event_id)
     if existing is None:
@@ -231,7 +231,7 @@ async def async_handle_update_event(call: ServiceCall) -> None:
         event_type,
         call.data.get(CONF_FIELDS, existing.fields),
     )
-    timestamp = _as_utc(call.data.get(CONF_TIMESTAMP, existing.timestamp))
+    timestamp = as_utc(call.data.get(CONF_TIMESTAMP, existing.timestamp))
     comment = (
         call.data[CONF_COMMENT]
         if CONF_COMMENT in call.data
@@ -255,7 +255,7 @@ async def async_handle_update_event(call: ServiceCall) -> None:
 
 
 async def async_handle_delete_event(call: ServiceCall) -> None:
-    store = _get_store(call.hass)
+    store = get_store(call.hass)
     try:
         await store.async_delete_event(str(call.data[CONF_EVENT_ID]))
     except EventNotFoundError as error:

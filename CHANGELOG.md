@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.3
+
+- Added the local German dashboard card with quick logging, timeline editing, filters, and quick answers.
+- Added authenticated config and event-history WebSocket APIs for the card.
+- Added Node-based card tests to CI alongside the Python suite.
+
 ## 0.0.2
 
 - Added logging, editing, and deletion services for all care event types.

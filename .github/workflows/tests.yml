@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   pytest:
-    name: Pytest
+    name: Tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -33,3 +33,11 @@ jobs:
           python scripts/coverage_badge.py
           --coverage-json ${RUNNER_TEMP}/coverage.json
           --check
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check card module syntax
+        run: node --check www/infant-care-card/infant-care-card.js
+      - name: Run card tests
+        run: node --test www/infant-care-card/tests/*.test.js

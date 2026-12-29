@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LANGUAGE
 from homeassistant.core import HomeAssistant
@@ -7,6 +9,12 @@ from homeassistant.core import HomeAssistant
 from .const import DEFAULT_LANGUAGE, DOMAIN, PLATFORMS
 from .services import async_register_services, async_unregister_services
 from .store import InfantCareData, InfantCareStore
+from .websocket import async_register_websocket_commands
+
+
+async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    async_register_websocket_commands(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
