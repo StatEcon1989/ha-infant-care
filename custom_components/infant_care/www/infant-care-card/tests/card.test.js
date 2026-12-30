@@ -48,16 +48,20 @@ test("diaper opens the form while feeding keeps quick logging", () => {
   assert.match(card.innerHTML, /data-action="open-create" data-event-type="temperature"/);
 });
 
-test("event form opens as a modal and closing it clears the form", () => {
+test("event form focuses the dialog instead of the type dropdown", () => {
   const card = createCard();
   const listeners = {};
   const dialog = {
     open: false,
+    focused: false,
     addEventListener: (type, callback) => {
       listeners[type] = callback;
     },
     showModal: () => {
       dialog.open = true;
+    },
+    focus: () => {
+      dialog.focused = true;
     },
   };
   card._dialog = dialog;
@@ -66,8 +70,10 @@ test("event form opens as a modal and closing it clears the form", () => {
   card._render();
 
   assert.equal(dialog.open, true);
+  assert.equal(dialog.focused, true);
   assert.equal(typeof listeners.close, "function");
   assert.match(card.innerHTML, /<dialog class="event-dialog"/);
+  assert.match(card.innerHTML, /tabindex="-1" autofocus/);
 
   listeners.close();
 

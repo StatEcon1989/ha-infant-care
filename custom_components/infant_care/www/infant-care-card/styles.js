@@ -46,6 +46,12 @@ button:disabled {
 button[danger] {
   color: var(--error-color, #b00020);
 }
+button.primary {
+  background: var(--primary-color, #03a9f4);
+  border-color: var(--primary-color, #03a9f4);
+  color: var(--text-primary-color, #fff);
+  font-weight: 600;
+}
 .quick-grid {
   display: grid;
   gap: 10px;
@@ -66,6 +72,11 @@ label {
   display: grid;
   gap: 4px;
   font-size: 0.9rem;
+}
+.required-marker {
+  color: var(--error-color, #b00020);
+  font-weight: 600;
+  margin-left: 4px;
 }
 input, select, textarea {
   background: var(--card-background-color, #fff);
