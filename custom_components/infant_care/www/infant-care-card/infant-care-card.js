@@ -198,6 +198,7 @@ class InfantCareCard extends HTMLElement {
         }
       }, { once: true });
       dialog.showModal();
+      dialog.focus();
     }
   }
 

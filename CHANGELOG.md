@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.0.10
+
+- Prevented the event-type dropdown from opening automatically by giving the modal dialog initial focus.
+- Marked required card fields with asterisks and native required validation while leaving optional fields unmarked.
+- Styled the add/save submit action with the Home Assistant theme's primary color.
+
 ## 0.0.9
 
 - Added per-child temperature-threshold and dehydration-window alerts with optional notify-service targets and German notifications.

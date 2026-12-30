@@ -29,7 +29,10 @@ function options(items, selected) {
 }
 
 function field(label, control) {
-  return `<label><span>${escapeHtml(label)}</span>${control}</label>`;
+  const requiredMarker = control.includes(" required")
+    ? '<span class="required-marker" aria-hidden="true">*</span>'
+    : "";
+  return `<label><span>${escapeHtml(label)}${requiredMarker}</span>${control}</label>`;
 }
 
 function input(fieldName, value, attributes = "") {
@@ -37,7 +40,7 @@ function input(fieldName, value, attributes = "") {
 }
 
 function selectField(fieldName, items, selected, action = "") {
-  return `<select data-scope="fields" data-field="${fieldName}" ${action}>
+  return `<select data-scope="fields" data-field="${fieldName}" ${action} required>
     ${options(items, selected)}
   </select>`;
 }
@@ -95,11 +98,11 @@ export function renderForm(form, tr, events) {
   const title = form.mode === "edit" ? tr.labels.editEntry : tr.labels.newEntry;
   const submitLabel = form.mode === "edit" ? tr.labels.save : tr.labels.add;
   return `
-    <dialog class="event-dialog" aria-labelledby="event-form-title">
+    <dialog class="event-dialog" aria-labelledby="event-form-title" tabindex="-1" autofocus>
       <form class="event-form" data-action="save-event">
         <h3 id="event-form-title">${escapeHtml(title)}</h3>
         ${field(tr.labels.eventType, `
-          <select data-action="form-type">
+          <select data-action="form-type" required>
             ${options(EVENT_TYPES.map((type) => ({ value: type, label: tr.eventTypes[type] })), form.type)}
           </select>`)}
         ${field(tr.labels.timestamp, `<input data-field="timestamp" type="datetime-local" value="${escapeHtml(form.timestamp)}" required>`)}
@@ -110,7 +113,7 @@ export function renderForm(form, tr, events) {
           <textarea data-field="comment">${escapeHtml(form.comment)}</textarea>
         </details>
         <div class="form-actions">
-          <button type="submit">${icon(form.mode === "edit" ? "content-save" : "plus")}${escapeHtml(submitLabel)}</button>
+          <button type="submit" class="primary">${icon(form.mode === "edit" ? "content-save" : "plus")}${escapeHtml(submitLabel)}</button>
           <button type="button" data-action="cancel-edit">${icon("close")}${escapeHtml(tr.labels.cancel)}</button>
         </div>
       </form>

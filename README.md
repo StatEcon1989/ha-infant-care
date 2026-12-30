@@ -60,7 +60,8 @@ The vanilla-JavaScript card uses only local modules and authenticated Home Assis
 - Large, labeled icon buttons for every event type.
 - One-tap breastfeeding/bottle logging with the selected child's last-used values. The first breastfeeding or bottle entry opens a form so no feeding amount or duration is assumed; later entries reuse those values.
 - Diaper logging opens a type selector with **Pipi**, **Kacka**, and **Pipi und Kacka**, preselected to the child's last-used type. Stored values remain `wet`, `dirty`, and `both`.
-- Create and edit forms open in a modal popup instead of expanding below the dashboard card.
+- Create and edit forms open in a modal popup instead of expanding below the dashboard card. Initial focus stays on the dialog so the event-type dropdown remains closed until selected.
+- Required fields carry an asterisk and native required validation; optional fields remain unmarked. The add/save action uses the theme's primary color.
 - Numeric steppers, medication presets from previous entries, and an optional comment field collapsed by default.
 - A child selector only when multiple profiles exist. The caregiver defaults to the logged-in HA user and quick-log timestamps default to now.
 - A newest-first timeline with labeled edit and delete actions.
